@@ -1,0 +1,6 @@
+{
+  "name": "audit-kit",
+  "version": "0.1.0",
+  "description": "Cross-repo bug hunt and audit, and UI/UX audit, as reusable skills with zero-dependency scripts.",
+  "skills": "./skills"
+}

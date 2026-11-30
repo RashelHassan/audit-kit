@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+// validate.mjs - checks the .audit/ files against the rules in FORMATS.md. Exit 1 on any error.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from './lib/common.mjs';
+
+const args = parseArgs(process.argv.slice(2));
+if (args.help) { console.log('Usage: node validate.mjs [<root>] [--audit dir]\nValidates <root>/.audit (default root: cwd). Exit 1 if there are errors.'); process.exit(0); }
+const root = path.resolve(args._[0] || '.');
+const dir = path.resolve(args.audit || path.join(root, '.audit'));
+const errors = []; const warns = [];
+const err = (f, line, msg) => errors.push(`ERROR ${f}${line ? ':' + line : ''}  ${msg}`);
+const warn = (f, msg) => warns.push(`warn  ${f}  ${msg}`);
+const read = (n) => { try { return fs.readFileSync(path.join(dir, n), 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
+
+/** Parse "### ID | title" blocks with "- key: value" lines (values may continue on indented lines). */
+function blocks(text, prefix) {
+  const out = []; if (!text) return out;
+  const ls = text.split('\n'); let cur = null;
+  ls.forEach((l, i) => {
+    const h = l.match(/^###\s+([A-Z]+-\d+)\s*(?:\|\s*(.*))?$/);
+    if (h) { cur = { id: h[1], title: h[2] || '', line: i + 1, f: {}, body: [] }; out.push(cur); return; }
+    if (/^#{1,3}\s/.test(l)) { cur = null; return; }
+    if (!cur) return;
+    cur.body.push(l);
+    const kv = l.match(/^-\s+([a-z-]+):\s*(.*)$/);
+    if (kv) { cur.last = kv[1]; cur.f[kv[1]] = kv[2].trim(); } else if (cur.last && /^\s+\S/.test(l)) cur.f[cur.last] += ' ' + l.trim();
+  });
+  return out.filter((b) => !prefix || b.id.startsWith(prefix));
+}
+const filled = (v) => v && v.replace(/[<>_…]|\.\.\.|tbd|todo|n\/a/gi, '').trim().length > 2;
+const uniq = (list, file) => { const seen = new Map(); for (const b of list) { if (seen.has(b.id)) err(file, b.line, `duplicate id ${b.id} (first at line ${seen.get(b.id)})`); else seen.set(b.id, b.line); } };
+
+// STATE.md
+const state = read('STATE.md');
+if (!state) err('STATE.md', 0, 'missing: create it first (see FORMATS.md)');
+else {
+  if (!/##\s*Phases/i.test(state)) err('STATE.md', 0, 'no "## Phases" checklist');
+  const na = state.match(/##\s*Next action\s*\n+([\s\S]*?)(?:\n##|$)/i);
+  if (!na || !filled(na[1])) err('STATE.md', 0, '"## Next action" is empty: write what the next session must do');
+}
+
+// findings
+const ftext = read('findings.md'); const F = blocks(ftext, 'FND'); uniq(F, 'findings.md');
+const STATUS = ['candidate', 'confirmed', 'needs-validation', 'rejected', 'fixed', 'wontfix']; const SEV = ['critical', 'high', 'medium', 'low', 'info'];
+const counts = {}; const sevCounts = {};
+for (const b of F) {
+  const st = (b.f.status || '').split(/\s/)[0].toLowerCase(); const sv = (b.f.severity || '').split(/\s/)[0].toLowerCase();
+  if (!STATUS.includes(st)) err('findings.md', b.line, `${b.id}: status "${b.f.status || ''}" must be one of ${STATUS.join('|')}`);
+  counts[st] = (counts[st] || 0) + 1; if (sv) sevCounts[sv] = (sevCounts[sv] || 0) + 1;
+  if (b.f.severity && !SEV.includes(sv)) err('findings.md', b.line, `${b.id}: severity "${b.f.severity}" must be one of ${SEV.join('|')}`);
+  const need = (keys) => keys.forEach((k) => { if (!filled(b.f[k])) err('findings.md', b.line, `${b.id} (${st}): "${k}" is required`); });
+  if (st === 'confirmed') need(['severity', 'where', 'evidence', 'repro']);
+  if (st === 'fixed') need(['fix', 'regression-test', 'blast-radius']);
+  if (st === 'rejected' || st === 'needs-validation') need(['verdict-note']);
+  if (st === 'candidate' && !filled(b.f.where)) warn('findings.md', `${b.id}: candidate without "where"`);
+}
+if (!ftext) warn('findings.md', 'not created yet');
+
+// invariants, workflows, relations
+const inv = blocks(read('invariants.md'), 'INV'); uniq(inv, 'invariants.md');
+for (const b of inv) { if (!filled(b.f['enforced-at'])) err('invariants.md', b.line, `${b.id}: "enforced-at" required`); if (!filled(b.f.check)) err('invariants.md', b.line, `${b.id}: "check" required (command, test, or probe)`); }
+const wf = blocks(read('workflows.md'), 'WF'); uniq(wf, 'workflows.md');
+for (const b of wf) { if (!filled(b.f.touches)) err('workflows.md', b.line, `${b.id}: "touches" required`); if (!b.body.some((l) => /^\d+\.\s+\S/.test(l))) err('workflows.md', b.line, `${b.id}: needs numbered steps with file:line`); }
+const rel = blocks(read('relations.md'), 'REL'); uniq(rel, 'relations.md');
+for (const b of rel) { if (!filled(b.f.provider)) err('relations.md', b.line, `${b.id}: "provider" required`); if (!filled(b.f.consumer)) err('relations.md', b.line, `${b.id}: "consumer" required`); }
+for (const n of ['inventory.md', 'relations.md', 'workflows.md', 'invariants.md', 'ledger.md']) if (read(n) === null) warn(n, 'not created yet');
+
+// ledger
+const ledger = read('ledger.md'); let covered = 0, total = 0;
+if (ledger) {
+  const candIds = new Set(F.filter((b) => (b.f.status || '').startsWith('candidate')).map((b) => b.id));
+  ledger.split('\n').forEach((l, i) => {
+    if (!/^\|/.test(l) || /^\|\s*-/.test(l) || /^\|\s*unit\s*\|/i.test(l)) return;
+    const c = l.split('|').slice(1, -1).map((s) => s.trim()); const st = (c[3] || '').toLowerCase();
+    if (!['uncovered', 'hunting', 'covered', 'out-of-scope'].includes(st)) { err('ledger.md', i + 1, `status "${c[3]}" must be uncovered|hunting|covered|out-of-scope`); return; }
+    if (st !== 'out-of-scope') total++; if (st === 'covered') covered++;
+    if (st === 'covered') for (const id of (c[4] || '').match(/FND-\d+/g) || []) if (candIds.has(id)) err('ledger.md', i + 1, `covered unit still has candidate ${id}: give it a verdict first`);
+  });
+}
+
+// repro.txt
+const repro = read('repro.txt'); const reproIds = new Set();
+if (repro) repro.split('\n').forEach((l, i) => {
+  if (!l.trim() || l.trim().startsWith('#')) return;
+  const p = l.split(' | '); if (p.length < 3) { err('repro.txt', i + 1, 'format is: ID | cwd | command'); return; }
+  const id = p[0].trim(); reproIds.add(id);
+  if (!F.some((b) => b.id === id) && !inv.some((b) => b.id === id)) err('repro.txt', i + 1, `${id} is not in findings.md or invariants.md`);
+});
+for (const b of F) { const st = (b.f.status || '').split(/\s/)[0]; if ((st === 'confirmed' || st === 'fixed') && repro !== null && !reproIds.has(b.id)) err('repro.txt', 0, `${b.id} is ${st} but has no repro line`); }
+if (repro === null && F.some((b) => /confirmed|fixed/.test(b.f.status || ''))) err('repro.txt', 0, 'missing, but there are confirmed/fixed findings');
+
+
+// UI findings (ui/findings.md): status open|fixed|wontfix|not-seen; severity critical|high|medium|low
+const uiText = (() => { try { return fs.readFileSync(path.join(dir, 'ui', 'findings.md'), 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } })();
+const UX = blocks(uiText, 'UXF'); uniq(UX, 'ui/findings.md');
+for (const b of UX) {
+  const st = (b.f.status || '').split(/\s/)[0].toLowerCase(); const sv = (b.f.severity || '').split(/\s/)[0].toLowerCase();
+  if (!['open', 'fixed', 'wontfix', 'not-seen'].includes(st)) err('ui/findings.md', b.line, `${b.id}: status must be open|fixed|wontfix|not-seen`);
+  if (!['critical', 'high', 'medium', 'low'].includes(sv)) err('ui/findings.md', b.line, `${b.id}: severity must be critical|high|medium|low`);
+  for (const k of ['surface', 'evidence', 'problem', 'suggestion']) if (!filled(b.f[k])) err('ui/findings.md', b.line, `${b.id}: "${k}" is required`);
+  if (st === 'fixed' && !filled(b.f['fixed-in'])) err('ui/findings.md', b.line, `${b.id}: fixed needs "fixed-in" (files + after-screenshot)`);
+  if (st === 'not-seen' && !/code|static|not rendered/i.test(b.f.evidence || '')) warn('ui/findings.md', `${b.id}: not-seen finding should say its evidence is code-only`);
+}
+
+// summary
+console.log(`.audit check: ${dir}`);
+console.log(`findings: ${F.length} ${Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(' ')}   severity: ${Object.entries(sevCounts).map(([k, v]) => `${k}=${v}`).join(' ') || '-'}`);
+console.log(`invariants: ${inv.length}  workflows: ${wf.length}  relations: ${rel.length}  repro lines: ${reproIds.size}`);
+console.log(`ui findings: ${UX.length} ${['open','fixed','wontfix','not-seen'].map((k) => `${k}=${UX.filter((b) => (b.f.status||'').startsWith(k)).length}`).join(' ')}`);
+console.log(`ledger coverage: ${total ? Math.round((covered / total) * 100) : 0}% (${covered}/${total} units covered)`);
+[...errors, ...warns].forEach((l) => console.log(l));
+console.log(errors.length ? `\nFAILED: ${errors.length} error(s)` : '\nOK: no errors');
+process.exit(errors.length ? 1 : 0);

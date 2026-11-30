@@ -1,0 +1,7 @@
+{
+  "name": "audit-kit",
+  "owner": { "name": "audit-kit" },
+  "plugins": [
+    { "name": "audit-kit", "source": "./", "description": "Bug hunt/audit and UI/UX audit skills" }
+  ]
+}
