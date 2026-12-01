@@ -8,6 +8,9 @@ search starters, not proof. Use `grep` or `rg`.
 - Can a user pass another user's id and get or change their data (IDOR)?
 - Does every alternate path (admin route, import, batch, offline replay, other repo) check the same thing?
 - Look for: handlers that read an id from the request body or URL and use it without comparing to the caller; database rules with `allow ... if true` or only `isSignedIn()`.
+- **Client-only gate**: a rule the UI enforces (steps done, forced password change, "tour finished", plan limits) but the endpoint behind it never checks. Call the endpoint directly in your head: what stops it?
+- **List diff**: when a config/array lists N requirements (milestones, roles, required fields), find the server code that enforces them and compare the two lists item by item. A missing item is a bug candidate (found 3 of 5 missing in a real trial).
+- **Comment or name says verified, code does not**: functions named `verify*`, `check*`, `recompute*` or docs saying "on the server" must be read line by line; a lookup that only proves the user exists is a stub. Prove it by running the function with a fake that should fail.
 
 ## 2. Money, quota and limits *
 - Is every limit enforced where it cannot be bypassed (server, or a rule that needs a server-written marker)?
@@ -59,6 +62,8 @@ search starters, not proof. Use `grep` or `rg`.
 - What are the states (draft, final, cancelled, expired...)? Which transitions are legal? Are illegal ones blocked on the server?
 - Can a step be skipped, repeated, or run out of order by calling the API directly?
 - Look for: `status`/`state` fields assigned in several places; booleans that can disagree (`isDone` and `status`).
+- A transition handler (`activate`, `approve`, `claim`) that never reads the current state: it works from any state, so earlier steps can be skipped.
+- Expiry or cleanup jobs that select one state only: moving the record to another state silently escapes them.
 
 ## 10. Cross-repo contract drift *
 - Do two repos hold their own copy of the same type, constant, rule, or code? Do the copies differ?

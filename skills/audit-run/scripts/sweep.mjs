@@ -33,7 +33,7 @@ for (const e of entries) {
   else if (st === 'fixed') verdict = pass ? 'OK' : 'REGRESSION';
   else verdict = pass ? 'UNEXPECTED PASS' : 'STILL RED';
   if (verdict === 'REGRESSION' || verdict === 'VIOLATED') bad++;
-  const tail = pass ? '' : redact(`${r.error ? String(r.error.message) + '\n' : ''}${r.stdout || ''}${r.stderr || ''}`).trim().split('\n').slice(-3).join(' / ').slice(0, 300);
+  const tail = pass ? '' : redact(`${r.error ? String(r.error.message) + '\n' : ''}${r.stdout || ''}${r.stderr || ''}`).trim().split('\n').filter((l) => !/ExperimentalWarning|--trace-warnings|DeprecationWarning/.test(l)).slice(-3).join(' / ').slice(0, 300);
   rows.push({ id: e.id, verdict, secs, tail, cwd: e.cwd });
 }
 if (!args.dry) {

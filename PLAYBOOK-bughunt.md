@@ -333,6 +333,12 @@ Run it **now**. Show that it fails and read the failure: is it failing for the r
 If it fails for another reason, the reproduction is wrong: fix the reproduction, not the code.
 Add the line to `.audit/repro.txt` (`ID | cwd | command`). Add the test to the repo's test suite.
 
+No `node_modules` (no install allowed)? Write the reproduction as a probe in `.audit/probes/` that
+imports the repo's own TypeScript and a fake database: `node --experimental-transform-types --import
+./ts-register.mjs probe.mjs <repo>` (Node 22.7+; `init.mjs` puts `ts-register.mjs`, `ts-hooks.mjs` and
+`probe-mockdb.mjs` there). Exit 1 while the bug exists, 0 when fixed. It runs the real function, so
+it is stronger than reading the code. If the import chain needs a package, stub that one module in the probe.
+
 If you cannot build a red reproduction, stop and say why in the finding (`needs-validation`). Do not
 fix what you cannot show.
 
@@ -605,6 +611,11 @@ Trace the high ones first.
 
 ## Writing invariants
 
+First, diff every list in config against what the server enforces (steps, roles, required fields,
+limits). Each missing item is already an invariant with a known bypass path. Also list every folder
+that copies another repo's code (`vendor`, `*_api`, `copy`): decide with grep whether it is imported,
+tested or deployed. If nothing references it, record it as a dead copy (it misleads greps and fixes).
+
 Pattern: "**Whenever X, Y is always true**", testable by a command or probe.
 
 Examples (generic):
@@ -660,6 +671,9 @@ search starters, not proof. Use `grep` or `rg`.
 - Can a user pass another user's id and get or change their data (IDOR)?
 - Does every alternate path (admin route, import, batch, offline replay, other repo) check the same thing?
 - Look for: handlers that read an id from the request body or URL and use it without comparing to the caller; database rules with `allow ... if true` or only `isSignedIn()`.
+- **Client-only gate**: a rule the UI enforces (steps done, forced password change, "tour finished", plan limits) but the endpoint behind it never checks. Call the endpoint directly in your head: what stops it?
+- **List diff**: when a config/array lists N requirements (milestones, roles, required fields), find the server code that enforces them and compare the two lists item by item. A missing item is a bug candidate (found 3 of 5 missing in a real trial).
+- **Comment or name says verified, code does not**: functions named `verify*`, `check*`, `recompute*` or docs saying "on the server" must be read line by line; a lookup that only proves the user exists is a stub. Prove it by running the function with a fake that should fail.
 
 ## 2. Money, quota and limits *
 - Is every limit enforced where it cannot be bypassed (server, or a rule that needs a server-written marker)?
@@ -711,6 +725,8 @@ search starters, not proof. Use `grep` or `rg`.
 - What are the states (draft, final, cancelled, expired...)? Which transitions are legal? Are illegal ones blocked on the server?
 - Can a step be skipped, repeated, or run out of order by calling the API directly?
 - Look for: `status`/`state` fields assigned in several places; booleans that can disagree (`isDone` and `status`).
+- A transition handler (`activate`, `approve`, `claim`) that never reads the current state: it works from any state, so earlier steps can be skipped.
+- Expiry or cleanup jobs that select one state only: moving the record to another state silently escapes them.
 
 ## 10. Cross-repo contract drift *
 - Do two repos hold their own copy of the same type, constant, rule, or code? Do the copies differ?
@@ -766,6 +782,11 @@ search starters, not proof. Use `grep` or `rg`.
 # Stack hints (deep profile, and whenever the inventory shows the stack)
 
 Short, concrete things that bite in common stacks. Verify against the code; do not assume.
+
+## TypeScript repos with no install
+- Plain Node 22.7+ can run the repo's `.ts` with `--experimental-transform-types` plus the resolver
+  in `.audit/probes/ts-register.mjs` (extensionless imports). Fails on tsconfig path aliases, JSX and
+  npm packages: stub those. Use it for repro probes and to check what a function really returns.
 
 ## Firebase / Firestore
 - Security rules cannot count documents, cannot call servers, and cannot enforce rate limits. Anything

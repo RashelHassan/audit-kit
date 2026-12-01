@@ -12,6 +12,9 @@ const profile = ['quick', 'standard', 'deep'].includes(args.profile) ? args.prof
 const repos = findRepos(root).map((r) => path.basename(r)).join(', ');
 const today = new Date().toISOString().slice(0, 10);
 fs.mkdirSync(path.join(dir, 'probes'), { recursive: true });
+// helpers for running a repo's TypeScript in a probe without installing anything (see audit-fix, step 1)
+const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+for (const f of ['ts-hooks.mjs', 'ts-register.mjs', 'probe-mockdb.mjs']) { const from = path.join(here, f), to = path.join(dir, 'probes', f); if (fs.existsSync(from) && !fs.existsSync(to)) fs.copyFileSync(from, to); }
 const files = {
   'STATE.md': `# Audit state\n- root: .\n- started: ${today}\n- profile: ${profile}          # quick | standard | deep\n- repos: ${repos}\n\n## Phases\n- [ ] 0 recon (scan.mjs run, baseline of tests/build recorded in baseline.md)\n- [ ] 1 relations verified\n- [ ] 2 workflows mapped\n- [ ] 3 invariants written\n- [ ] 4 hunt\n- [ ] 5 fix\n- [ ] 6 report\n\n## Next action\nRun phase 0: scan the repos and record the test/build baseline.\n\n## Log\n- ${today}: audit created.\n`,
   'baseline.md': '# Baseline (before any fix)\n\nOne line per repo: the command, and how many tests/checks pass or fail BEFORE the audit changes anything.\nThis is how a later failure is attributed to a fix instead of being blamed on history.\n\n| repo | command | result (pass/fail counts) | known failing tests |\n|---|---|---|---|\n',

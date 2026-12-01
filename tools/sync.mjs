@@ -10,10 +10,10 @@ const core = (p) => path.join(kit, 'core', p);
 const skill = (...p) => path.join(kit, 'skills', ...p);
 const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
 
-const S = ['init', 'scan', 'relations', 'impact', 'validate', 'sweep', 'report'].reduce((o, n) => ({ ...o, [n]: `scripts/${n}.mjs` }), {});
+const S = ['init', 'scan', 'relations', 'impact', 'validate', 'sweep', 'report', 'ts-hooks', 'ts-register', 'probe-mockdb'].reduce((o, n) => ({ ...o, [n]: `scripts/${n}.mjs` }), {});
 const plan = {
-  'audit-run': { scripts: ['init', 'validate', 'sweep', 'report'], formats: true },
-  'audit-map': { scripts: ['init', 'scan', 'relations', 'validate'], formats: true },
+  'audit-run': { scripts: ['init', 'validate', 'sweep', 'report', 'ts-hooks', 'ts-register', 'probe-mockdb'], formats: true },
+  'audit-map': { scripts: ['init', 'scan', 'relations', 'validate', 'ts-hooks', 'ts-register', 'probe-mockdb'], formats: true },
   'audit-hunt': { scripts: ['validate'], formats: true },
   'audit-fix': { scripts: ['impact', 'sweep', 'validate'], formats: true },
   'ui-audit': { scripts: ['validate'], ui: true },

@@ -49,7 +49,7 @@ const httpRows = []; const orphanClients = new Map();
 for (const c of clients) {
   const hits = servers.filter((s) => segMatch(s.p, c.p));
   const cross = hits.filter((s) => s.repo !== c.repo);
-  if (cross.length) httpRows.push([c.p, `${cross[0].where}`, c.where]);
+  if (cross.length && !hits.some((s) => s.repo === c.repo)) { const others = [...new Set(cross.map((x) => name(x.repo)))]; httpRows.push([c.p, `${cross[0].where}${others.length > 1 ? ` (ALSO served by: ${others.slice(1).join(', ')}; vendored copy? check which one is deployed)` : ''}`, c.where]); }
   else if (!hits.length && /^\/(?:api|v\d|rest|graphql)/.test(c.p)) orphanClients.set(c.p, c.where);
 }
 const serverCounts = repos.map((r) => `${name(r)}: ${new Set(servers.filter((s) => s.repo === r).map((s) => s.p)).size} routes`).join(', ');

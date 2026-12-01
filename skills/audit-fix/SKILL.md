@@ -25,6 +25,12 @@ Run it **now**. Show that it fails and read the failure: is it failing for the r
 If it fails for another reason, the reproduction is wrong: fix the reproduction, not the code.
 Add the line to `.audit/repro.txt` (`ID | cwd | command`). Add the test to the repo's test suite.
 
+No `node_modules` (no install allowed)? Write the reproduction as a probe in `.audit/probes/` that
+imports the repo's own TypeScript and a fake database: `node --experimental-transform-types --import
+./ts-register.mjs probe.mjs <repo>` (Node 22.7+; `init.mjs` puts `ts-register.mjs`, `ts-hooks.mjs` and
+`probe-mockdb.mjs` there). Exit 1 while the bug exists, 0 when fixed. It runs the real function, so
+it is stronger than reading the code. If the import chain needs a package, stub that one module in the probe.
+
 If you cannot build a red reproduction, stop and say why in the finding (`needs-validation`). Do not
 fix what you cannot show.
 

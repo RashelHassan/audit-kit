@@ -39,6 +39,11 @@ Trace the high ones first.
 
 ## Writing invariants
 
+First, diff every list in config against what the server enforces (steps, roles, required fields,
+limits). Each missing item is already an invariant with a known bypass path. Also list every folder
+that copies another repo's code (`vendor`, `*_api`, `copy`): decide with grep whether it is imported,
+tested or deployed. If nothing references it, record it as a dead copy (it misleads greps and fixes).
+
 Pattern: "**Whenever X, Y is always true**", testable by a command or probe.
 
 Examples (generic):
