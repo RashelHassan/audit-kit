@@ -2,10 +2,11 @@
 // init.mjs - create the .audit/ folder with empty, valid templates (safe to re-run: never overwrites).
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { parseArgs, findRepos } from './lib/common.mjs';
 
 const args = parseArgs(process.argv.slice(2));
-if (args.help || !args._[0]) { console.log('Usage: node init.mjs <root> [--profile quick|standard|deep]\nCreates <root>/.audit with STATE.md, findings.md, invariants.md, workflows.md, relations.md, ledger.md, repro.txt, fixlog.md (existing files are kept).'); process.exit(args.help ? 0 : 1); }
+if (args.help || !args._[0]) { console.log('Usage: node init.mjs <root> [--profile quick|standard|deep] [--offline]\nCreates <root>/.audit with STATE.md, findings.md, invariants.md, workflows.md, relations.md, ledger.md, repro.txt, fixlog.md (existing files are kept).'); process.exit(args.help ? 0 : 1); }
 const root = path.resolve(args._[0]);
 const dir = path.join(root, '.audit');
 const profile = ['quick', 'standard', 'deep'].includes(args.profile) ? args.profile : 'standard';
@@ -16,7 +17,7 @@ fs.mkdirSync(path.join(dir, 'probes'), { recursive: true });
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 for (const f of ['ts-hooks.mjs', 'ts-register.mjs', 'probe-mockdb.mjs']) { const from = path.join(here, f), to = path.join(dir, 'probes', f); if (fs.existsSync(from) && !fs.existsSync(to)) fs.copyFileSync(from, to); }
 const files = {
-  'STATE.md': `# Audit state\n- root: .\n- started: ${today}\n- profile: ${profile}          # quick | standard | deep\n- repos: ${repos}\n\n## Phases\n- [ ] 0 recon (scan.mjs run, baseline of tests/build recorded in baseline.md)\n- [ ] 1 relations verified\n- [ ] 2 workflows mapped\n- [ ] 3 invariants written\n- [ ] 4 hunt\n- [ ] 5 fix\n- [ ] 6 report\n\n## Next action\nRun phase 0: scan the repos and record the test/build baseline.\n\n## Log\n- ${today}: audit created.\n`,
+  'STATE.md': `# Audit state\n- root: .\n- started: ${today}\n- profile: ${profile}          # quick | standard | deep\n- repos: ${repos}\n\n## Phases\n- [ ] 0a freshness (fresh.mjs says READY; audited commits recorded in fresh.md)\n- [ ] 0 recon (scan.mjs run, baseline of tests/build recorded in baseline.md)\n- [ ] 1 relations verified\n- [ ] 2 workflows mapped\n- [ ] 3 invariants written\n- [ ] 4 hunt\n- [ ] 5 fix\n- [ ] 6 report\n\n## Next action\nRun phase 0: scan the repos and record the test/build baseline.\n\n## Log\n- ${today}: audit created.\n`,
   'baseline.md': '# Baseline (before any fix)\n\nOne line per repo: the command, and how many tests/checks pass or fail BEFORE the audit changes anything.\nThis is how a later failure is attributed to a fix instead of being blamed on history.\n\n| repo | command | result (pass/fail counts) | known failing tests |\n|---|---|---|---|\n',
   'findings.md': '# Findings\n\n<!-- Block format: see FORMATS.md. Start with "### FND-001 | title". -->\n',
   'invariants.md': '# Invariants (rules that must always hold)\n\n<!-- ### INV-001 | statement  /  - enforced-at:  /  - bypass-paths:  /  - check: -->\n',
@@ -30,5 +31,12 @@ for (const [name, text] of Object.entries(files)) {
   const p = path.join(dir, name);
   if (fs.existsSync(p)) { console.log(`kept     ${name}`); continue; }
   fs.writeFileSync(p, text); console.log(`created  ${name}`);
+}
+// Freshness preflight: is each checkout the real, latest code? (non-fatal here; the audit must not start on NOT READY)
+const fresh = path.join(here, 'fresh.mjs');
+if (fs.existsSync(fresh) && !args.offline) {
+  const r = spawnSync(process.execPath, [fresh, root, '--write'], { encoding: 'utf8' });
+  console.log('\n' + (r.stdout || r.stderr || '').trim());
+  if (r.status === 2) console.log('\n!! Bring the repos up to date (steps above) and re-run fresh.mjs before auditing. Audited the wrong code once already.');
 }
 console.log(`\n.audit ready at ${dir}\nNext: node scan.mjs ${root}`);

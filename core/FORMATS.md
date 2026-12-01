@@ -32,6 +32,7 @@ below.
 - repos: repoA, repoB
 
 ## Phases
+- [x] 0a freshness (fresh.mjs READY; commits in fresh.md)
 - [x] 0 recon
 - [ ] 1 relations verified
 - [ ] 2 workflows mapped

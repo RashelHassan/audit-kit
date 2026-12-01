@@ -58,12 +58,14 @@ smallest fix, neighbours, sweep) then report. State lives in `<root>/.audit/` as
 ```
 skills/        the six skills (SKILL.md + references + scripts), each self-contained
 core/          single source for shared scripts and file formats (edit here)
-tools/         sync.mjs (copy core -> skills), check.mjs (validate the kit), build-playbook.mjs
+tools/         sync.mjs (copy core -> skills), check.mjs (validate the kit), build-playbook.mjs,
+               selftest.mjs (end-to-end test of the scripts), score.mjs (score an audit against the seeded bugs)
+bench/         seeded-bug fixture, answer key and probes; README explains the no-skill / skill / other-skill comparison
 install.mjs    installer
 PLAYBOOK-*.md  single-file versions for harnesses without skills
 ```
 
-After editing `core/` or any `SKILL.md`: `node tools/sync.mjs && node tools/check.mjs && node tools/build-playbook.mjs`.
+After editing `core/` or any `SKILL.md`: `node tools/sync.mjs && node tools/check.mjs && node tools/build-playbook.mjs && node tools/selftest.mjs`.
 
 ## Scripts (all zero-dependency, cross-platform)
 

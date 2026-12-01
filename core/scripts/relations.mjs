@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { parseArgs, walk, readText, findRepos, posix, lineOf, writeOut, cap, mdTable, CODE_EXT } from './lib/common.mjs';
+import { parseArgs, walk, readText, findRepos, posix, lineOf, writeOut, cap, mdTable, CODE_EXT, isTest } from './lib/common.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args._[0]) {
@@ -28,7 +28,9 @@ const SERVER_RES = [
   /case\s+['"`](\/api\/[^'"`\s]*)['"`]/g,
   /new URLPattern\(\{\s*pathname:\s*['"`](\/[^'"`]*)['"`]/g,
 ];
-const CLIENT_RE = /\b(?:fetch|axios(?:\.\w+)?|\$fetch|ky(?:\.\w+)?|request|apiFetch|apiPost|apiGet)\(\s*(?:`([^`]*)`|'([^']*)'|"([^"]*)")/g;
+// Client calls: fetch/axios/ky style, api./http./client.<verb>(...), and local wrappers such as post('/api/x', ...)
+// or apiPost(...). A bare verb must not follow a dot, so server registrations like app.post('/x') are not clients.
+const CLIENT_RE = /(?:\b(?:fetch|axios(?:\.\w+)?|\$fetch|ky(?:\.\w+)?|request|apiFetch|apiPost|apiGet|apiPut|apiPatch|apiDelete|(?:api|http|client|\$http|httpClient)\.(?:get|post|put|patch|delete|request))|(?<![.\w$])(?:get|post|put|patch|del|remove|postJson|getJson|callApi|call)\b)\(\s*(?:`([^`]*)`|'([^']*)'|"([^"]*)")/g;
 const servers = []; const clients = [];
 for (const { repo, files } of data) for (const x of files) {
   const posixRel = x.rel;
@@ -41,7 +43,7 @@ for (const { repo, files } of data) for (const x of files) {
   while ((c = CLIENT_RE.exec(x.text))) {
     const lit = c[1] ?? c[2] ?? c[3] ?? '';
     const u = lit.match(/^(?:https?:\/\/[^/]+)?(\/[^\s'"`]*)/);
-    if (u && u[1].length > 1) clients.push({ repo, p: norm(u[1]), where: loc(repo, x, c.index), raw: lit.slice(0, 60) });
+    if (u && u[1].length > 1) clients.push({ repo, p: norm(u[1]), where: loc(repo, x, c.index), raw: lit.slice(0, 60), inTest: isTest(x.rel) });
   }
 }
 const segMatch = (a, b) => { const A = a.split('/'), B = b.split('/'); return A.length === B.length && A.every((s, i) => s === B[i] || s === '*' || B[i] === '*'); };
@@ -52,7 +54,7 @@ for (const c of clients) {
   const own = hits.filter((x) => x.repo === c.repo);
   if (cross.length && own.length) selfServed.set(c.p, [...new Set(cross.map((x) => name(x.repo)))]); // the caller's own repo serves it: the other copies are duplicates, not providers
   else if (cross.length) { const others = [...new Set(cross.map((x) => name(x.repo)))]; httpRows.push([c.p, `${cross[0].where}${others.length > 1 ? ` (ALSO served by: ${others.slice(1).join(', ')})` : ''}`, c.where]); }
-  else if (!hits.length && /^\/(?:api|v\d|rest|graphql)/.test(c.p)) orphanClients.set(c.p, c.where);
+  else if (!hits.length && !c.inTest && /^\/(?:api|v\d|rest|graphql)/.test(c.p)) orphanClients.set(c.p, c.where); // tests call with concrete ids; not a sign of a dead route
 }
 const serverCounts = repos.map((r) => `${name(r)}: ${new Set(servers.filter((s) => s.repo === r).map((s) => s.p)).size} routes`).join(', ');
 

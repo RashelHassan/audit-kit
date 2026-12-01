@@ -53,6 +53,12 @@ Then:
 node core/scripts/init.mjs <root> --profile standard
 ```
 
+`init.mjs` also runs `fresh.mjs`, which asks each repo's REAL remote (`git ls-remote`) for its head and
+compares it with what you have checked out. If it says **NOT READY**, update the checkout as it tells you
+(never trust the local `origin/main`; single-branch clones never move it), re-run `fresh.mjs <root> --write`,
+and audit only when it says READY. Audit the remote's default branch unless the person names another; if
+several branches exist and it is unclear which is canonical, ask. Record the audited commits in your report.
+
 Then run **audit-map** (phases 0 to 3). Do not skip it, even if you think you know the system.
 
 ## Step 3. Resume: pick the next phase
@@ -130,6 +136,7 @@ File formats: "formats" in REFERENCE MATERIAL. If `.audit/STATE.md` does not exi
 
 ## Phase 0. Recon and baseline
 
+0. `node core/scripts/fresh.mjs <root> --write`. Must say READY (see audit-run). Never map a stale clone.
 1. `node core/scripts/scan.mjs <root>` writes `inventory.md`. Read it fully.
 2. For every repo, write one line in `STATE.md` (under Log) saying what the repo is **for** and who
    uses it. If you cannot tell, read its README and entry points until you can.
@@ -318,7 +325,8 @@ that proves the bug is gone. This skill makes both impossible to skip.
 
 Prerequisites: a `confirmed` finding in `.audit/findings.md` with a `repro`, and `.audit/relations.md`.
 `<skill>` = the folder containing this SKILL.md. `<root>` = folder containing the repos.
-Check first: `.audit/baseline.md` exists (known failing tests before any fix). If not, create it now
+Check first: `node core/scripts/fresh.mjs <root>` says READY (fixes go on the latest code of the branch the
+person names; fetch the remote first, never trust the local `origin/*`). `.audit/baseline.md` exists (known failing tests before any fix). If not, create it now
 (run each repo's tests/typecheck/build once, record counts), before changing anything.
 
 ## One finding at a time
@@ -448,6 +456,7 @@ below.
 - repos: repoA, repoB
 
 ## Phases
+- [x] 0a freshness (fresh.mjs READY; commits in fresh.md)
 - [x] 0 recon
 - [ ] 1 relations verified
 - [ ] 2 workflows mapped

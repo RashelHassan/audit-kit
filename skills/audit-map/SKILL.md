@@ -17,6 +17,7 @@ File formats: `references/formats.md`. If `.audit/STATE.md` does not exist, crea
 
 ## Phase 0. Recon and baseline
 
+0. `node <skill>/scripts/fresh.mjs <root> --write`. Must say READY (see audit-run). Never map a stale clone.
 1. `node <skill>/scripts/scan.mjs <root>` writes `inventory.md`. Read it fully.
 2. For every repo, write one line in `STATE.md` (under Log) saying what the repo is **for** and who
    uses it. If you cannot tell, read its README and entry points until you can.

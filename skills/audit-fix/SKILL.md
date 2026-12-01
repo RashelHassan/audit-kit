@@ -10,7 +10,8 @@ that proves the bug is gone. This skill makes both impossible to skip.
 
 Prerequisites: a `confirmed` finding in `.audit/findings.md` with a `repro`, and `.audit/relations.md`.
 `<skill>` = the folder containing this SKILL.md. `<root>` = folder containing the repos.
-Check first: `.audit/baseline.md` exists (known failing tests before any fix). If not, create it now
+Check first: `node <skill>/scripts/fresh.mjs <root>` says READY (fixes go on the latest code of the branch the
+person names; fetch the remote first, never trust the local `origin/*`). `.audit/baseline.md` exists (known failing tests before any fix). If not, create it now
 (run each repo's tests/typecheck/build once, record counts), before changing anything.
 
 ## One finding at a time

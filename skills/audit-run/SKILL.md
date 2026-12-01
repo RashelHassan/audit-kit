@@ -43,6 +43,12 @@ Then:
 node <skill>/scripts/init.mjs <root> --profile standard
 ```
 
+`init.mjs` also runs `fresh.mjs`, which asks each repo's REAL remote (`git ls-remote`) for its head and
+compares it with what you have checked out. If it says **NOT READY**, update the checkout as it tells you
+(never trust the local `origin/main`; single-branch clones never move it), re-run `fresh.mjs <root> --write`,
+and audit only when it says READY. Audit the remote's default branch unless the person names another; if
+several branches exist and it is unclear which is canonical, ask. Record the audited commits in your report.
+
 Then run **audit-map** (phases 0 to 3). Do not skip it, even if you think you know the system.
 
 ## Step 3. Resume: pick the next phase
