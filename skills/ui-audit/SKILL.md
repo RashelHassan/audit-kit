@@ -66,6 +66,12 @@ Defaults: widths 375, 768, 1440; light and dark. Options: `--storage state.json`
 `--offline`, `--reduced-motion`, `--ignore <text>` (known noise such as blocked font hosts).
 Apps without URL routes (tabs switched by state): use `--actions` with click steps to reach each screen.
 
+**App cannot run** (no install, no network)? Stay code-only, but you can still get facts: resolve each
+Tailwind class to its hex value and run `contrast.mjs --pairs file` (lines: `#fg #bg label`; a comment
+starts with `# ` or `//`); and for a suspected layout bug, build a tiny HTML replica of just that
+positioning rule, render it with Playwright at 375 and 1440, and say in the evidence that it is a
+replica, not the app. Verdict is `Incomplete` and unseen findings stay `not-seen`.
+
 Open `ui-gates.md`. **Hard gates** (any failure is a finding): console errors 0; no 5xx or failed
 requests; no horizontal overflow; axe critical 0; axe serious 0. Then **open the screenshots** for the
 screens that matter, at least the phone and desktop of each, light and dark.

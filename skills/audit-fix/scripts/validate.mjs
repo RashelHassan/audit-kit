@@ -33,7 +33,9 @@ const uniq = (list, file) => { const seen = new Map(); for (const b of list) { i
 
 // STATE.md
 const state = read('STATE.md');
-if (!state) err('STATE.md', 0, 'missing: create it first (see FORMATS.md)');
+const uiOnly = !state && read('ui/findings.md') !== null; // a UI-only audit has no bug-hunt STATE.md
+if (!state && uiOnly) warn('STATE.md', 'not present (UI-only audit: fine)');
+else if (!state) err('STATE.md', 0, 'missing: create it first (see FORMATS.md)');
 else {
   if (!/##\s*Phases/i.test(state)) err('STATE.md', 0, 'no "## Phases" checklist');
   const na = state.match(/##\s*Next action\s*\n+([\s\S]*?)(?:\n##|$)/i);
@@ -55,7 +57,7 @@ for (const b of F) {
   if (st === 'rejected' || st === 'needs-validation') need(['verdict-note']);
   if (st === 'candidate' && !filled(b.f.where)) warn('findings.md', `${b.id}: candidate without "where"`);
 }
-if (!ftext) warn('findings.md', 'not created yet');
+if (!ftext && !uiOnly) warn('findings.md', 'not created yet');
 
 // invariants, workflows, relations
 const inv = blocks(read('invariants.md'), 'INV'); uniq(inv, 'invariants.md');
@@ -64,7 +66,7 @@ const wf = blocks(read('workflows.md'), 'WF'); uniq(wf, 'workflows.md');
 for (const b of wf) { if (!filled(b.f.touches)) err('workflows.md', b.line, `${b.id}: "touches" required`); if (!b.body.some((l) => /^\d+\.\s+\S/.test(l))) err('workflows.md', b.line, `${b.id}: needs numbered steps with file:line`); }
 const rel = blocks(read('relations.md'), 'REL'); uniq(rel, 'relations.md');
 for (const b of rel) { if (!filled(b.f.provider)) err('relations.md', b.line, `${b.id}: "provider" required`); if (!filled(b.f.consumer)) err('relations.md', b.line, `${b.id}: "consumer" required`); }
-for (const n of ['inventory.md', 'relations.md', 'workflows.md', 'invariants.md', 'ledger.md']) if (read(n) === null) warn(n, 'not created yet');
+for (const n of ['inventory.md', 'relations.md', 'workflows.md', 'invariants.md', 'ledger.md']) if (read(n) === null && !uiOnly) warn(n, 'not created yet');
 
 // ledger
 const ledger = read('ledger.md'); let covered = 0, total = 0;

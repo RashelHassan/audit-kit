@@ -17,7 +17,7 @@ function report(fg, bg, label = '') {
   if (!ok) failed++;
   console.log(`${r.toFixed(2).padStart(6)}:1  ${r >= 7 ? 'AAA' : ok ? 'AA ' : r >= 3 ? 'AA-large only' : 'FAIL'}  ${fg} on ${bg} ${label}`);
 }
-if (args.pairs) for (const l of fs.readFileSync(args.pairs, 'utf8').split('\n')) { const p = l.trim().split(/\s+/); if (p.length >= 2 && !l.startsWith('#')) report(p[0], p[1], p.slice(2).join(' ')); }
+if (args.pairs) { let n = 0; for (const l of fs.readFileSync(args.pairs, 'utf8').split('\n')) { const t = l.trim(); if (!t || /^(#\s|\/\/)/.test(t)) continue; const p = t.split(/\s+/); if (p.length >= 2) { report(p[0], p[1], p.slice(2).join(' ')); n++; } } if (!n) { console.log('No pairs read. File lines look like: #476E66 #FFFFFF label (a comment is "# " with a space, or "//").'); process.exit(1); } }
 else if (args.css) {
   const css = fs.readFileSync(args.css, 'utf8');
   // split into theme blocks: dark ones are recognised by selector text
