@@ -45,11 +45,13 @@ for (const { repo, files } of data) for (const x of files) {
   }
 }
 const segMatch = (a, b) => { const A = a.split('/'), B = b.split('/'); return A.length === B.length && A.every((s, i) => s === B[i] || s === '*' || B[i] === '*'); };
-const httpRows = []; const orphanClients = new Map();
+const httpRows = []; const orphanClients = new Map(); const selfServed = new Map();
 for (const c of clients) {
   const hits = servers.filter((s) => segMatch(s.p, c.p));
   const cross = hits.filter((s) => s.repo !== c.repo);
-  if (cross.length && !hits.some((s) => s.repo === c.repo)) { const others = [...new Set(cross.map((x) => name(x.repo)))]; httpRows.push([c.p, `${cross[0].where}${others.length > 1 ? ` (ALSO served by: ${others.slice(1).join(', ')}; vendored copy? check which one is deployed)` : ''}`, c.where]); }
+  const own = hits.filter((x) => x.repo === c.repo);
+  if (cross.length && own.length) selfServed.set(c.p, [...new Set(cross.map((x) => name(x.repo)))]); // the caller's own repo serves it: the other copies are duplicates, not providers
+  else if (cross.length) { const others = [...new Set(cross.map((x) => name(x.repo)))]; httpRows.push([c.p, `${cross[0].where}${others.length > 1 ? ` (ALSO served by: ${others.slice(1).join(', ')})` : ''}`, c.where]); }
   else if (!hits.length && /^\/(?:api|v\d|rest|graphql)/.test(c.p)) orphanClients.set(c.p, c.where);
 }
 const serverCounts = repos.map((r) => `${name(r)}: ${new Set(servers.filter((s) => s.repo === r).map((s) => s.p)).size} routes`).join(', ');
@@ -102,7 +104,7 @@ for (const { repo, files } of data) for (const x of files) { if (!CODE_EXT.test(
 
 // ---- report ---------------------------------------------------------------------
 let md = `# Relation candidates (generated ${new Date().toISOString().slice(0, 10)})\n\n> UNVERIFIED. Every row is a lead. Open BOTH ends before copying it into relations.md.\n> Repos: ${names.join(', ')}\n\n`;
-md += `## HTTP: client call in one repo, matching server route in another\n\n${httpRows.length ? mdTable(['path', 'provider (route)', 'consumer (call)'], cap(httpRows, 60, (k) => `+${k} more`).map((r) => Array.isArray(r) ? r : [r, '', ''])) : '_none found_\n'}\nServer routes seen: ${serverCounts}\n\n`;
+md += `## HTTP: client call in one repo, matching server route in another\n\n${httpRows.length ? mdTable(['path', 'provider (route)', 'consumer (call)'], cap(httpRows, 60, (k) => `+${k} more`).map((r) => Array.isArray(r) ? r : [r, '', ''])) : '_none found_\n'}\nServer routes seen: ${serverCounts}\n${selfServed.size ? `\nCalls served by the caller's OWN repo, so not cross-repo links. Same route also exists in another repo (vendored/dead copy? check what is deployed): ${[...selfServed].slice(0, 12).map(([p, r]) => `${p} -> ${r.join('/')}`).join('; ')}${selfServed.size > 12 ? ` (+${selfServed.size - 12} more)` : ''}\n` : ''}\n`;
 md += `Client calls to internal-looking paths with NO matching server route found (renamed/dead/unfound): ${orphanClients.size}\n${cap([...orphanClients].map(([p, w]) => `- \`${p}\` at ${w}`), 15).join('\n')}\n\n`;
 md += `## DATA: names used by 2+ repos (shared database/collection contracts)\n\n${dataShared.length ? mdTable(['name', 'repos and first location'], cap(dataShared, 60).map((e) => Array.isArray(e) ? [e[0], [...e[1]].map(([r, w]) => `${r}: ${w}`).join('<br>')] : [e, ''])) : '_none found_\n'}\n`;
 md += `## ENV: variable names used by 2+ repos\n\n${envShared.length ? mdTable(['name', 'repos and first location'], cap(envShared, 40).map((e) => Array.isArray(e) ? [e[0], [...e[1]].map(([r, w]) => `${r}: ${w}`).join('<br>')] : [e, ''])) : '_none found_\n'}\n`;
