@@ -23,17 +23,23 @@ This audit builds the map first, then hunts against it, then fixes with a safety
 ## Step 1. Find out where you are
 
 1. If `<root>/.audit/STATE.md` exists: read it, then read the last 20 lines of its Log. **Resume** (Step 3).
+   If that audit is finished and `.audit/audited.json` exists, this is a **re-audit**: run `fresh.mjs <root> --write`,
+   then `delta.mjs <root> --write`. Re-verify the findings/workflows it lists, map and hunt the code it calls
+   unmapped, run `sweep.mjs`; do not start over.
 2. If not: **start** a new audit (Step 2).
 
 ## Step 2. Start
 
-Ask the person only what you cannot find out yourself. At most these three, in one message:
+Ask the person only what you cannot find out yourself. At most these four, in one message:
 
 1. Which folder is the root, and which repos are in scope? (default: every git repo under the root)
 2. Profile: `quick` (top workflows, highest-risk bug classes only), `standard` (default), `deep` (every
    unit, second-pass verification of every finding).
 3. May I run the repos' tests, build and local servers? (Needed for the baseline and for reproductions.)
    Never touch production data or real credentials either way.
+4. Report only, or fix too? Default **audit-only**: find, prove and report; change no code. Write
+   `mode: audit-and-fix` and `fix-approved: all` (or the finding IDs) in `STATE.md` **only when the person
+   says so**. The person may want to cross-check the findings first; `validate.mjs` rejects a fix without it.
 
 If they cannot answer, pick the defaults, say so in one line, and go.
 
@@ -62,7 +68,7 @@ Read the Phases checklist in `STATE.md`. Take the first unchecked phase:
 | 2 workflows | audit-map | the workflows that cover money, access, data writes and background jobs are traced |
 | 3 invariants | audit-map | each workflow's protected data has invariants with all writers listed |
 | 4 hunt | audit-hunt | every ledger unit is `covered` or `out-of-scope` |
-| 5 fix | audit-fix | every confirmed finding is `fixed` or `wontfix` (with the person's say) |
+| 5 fix | audit-fix | only if `fix-approved` allows it: each approved finding is `fixed`. In audit-only mode, skip to 6 |
 | 6 report | this skill (Step 5) | `report.md` written, `validate.mjs` passes |
 
 Phases 4 and 5 can alternate: hunt a slice, fix its confirmed findings, sweep, continue.
@@ -92,6 +98,7 @@ If the skill named above is not installed, read its SKILL.md from the same `skil
 node <skill>/scripts/sweep.mjs <root>
 node <skill>/scripts/validate.mjs <root>
 node <skill>/scripts/report.mjs <root>
+node <skill>/scripts/fresh.mjs <root> --write --mark   # records the audited commits for the next re-audit
 ```
 
 Open `.audit/report.md` and fill the two comment blocks: a five-line executive summary (state of the

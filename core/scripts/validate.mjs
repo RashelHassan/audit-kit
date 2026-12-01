@@ -54,6 +54,8 @@ for (const b of F) {
   const need = (keys) => keys.forEach((k) => { if (!filled(b.f[k])) err('findings.md', b.line, `${b.id} (${st}): "${k}" is required`); });
   if (st === 'confirmed') need(['severity', 'where', 'evidence', 'repro']);
   if (st === 'fixed') need(['fix', 'regression-test', 'blast-radius']);
+  if (st === 'fixed' && state) { const ap = (state.match(/^-\s*fix-approved:\s*([^#\n]*)/mi) || [])[1]?.trim().toLowerCase() || 'none'; if (ap === 'none' || (ap !== 'all' && !ap.split(/[,\s]+/).includes(b.id.toLowerCase()))) err('findings.md', b.line, `${b.id} is fixed but STATE.md fix-approved does not allow it (the person decides what gets fixed)`); }
+  if (st === 'confirmed' && (sv === 'critical' || sv === 'high') && !filled(b.f.preconditions)) warn('findings.md', `${b.id}: ${sv} without "preconditions" (who can trigger it, what must be true)`);
   if (st === 'rejected' || st === 'needs-validation') need(['verdict-note']);
   if (st === 'candidate' && !filled(b.f.where)) warn('findings.md', `${b.id}: candidate without "where"`);
 }

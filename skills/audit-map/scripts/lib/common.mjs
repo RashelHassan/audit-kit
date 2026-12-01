@@ -94,7 +94,22 @@ export function findRepos(root, depth = 2) {
 /** Repo-relative, forward-slash display path: "repoName/rel/path". */
 export const shown = (repo, file) => `${path.basename(repo)}/${posix(path.relative(repo, file))}`;
 
-export function ensureDir(dir) { fs.mkdirSync(dir, { recursive: true }); return dir; }
+/** Keep audit output out of the app's git history: add `.audit/` to the repo's local-only exclude file
+ *  (never committed, never shared). No-op when not in a git repo or already excluded. */
+export function ignoreAuditLocally(dir) {
+  try {
+    const parts = path.resolve(dir).split(path.sep); const i = parts.lastIndexOf('.audit'); if (i < 0) return;
+    const parent = parts.slice(0, i).join(path.sep) || path.sep;
+    const run = (a) => execFileSync('git', a, { cwd: parent, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (run(['rev-parse', '--is-inside-work-tree']) !== 'true') return;
+    try { run(['check-ignore', '-q', '.audit/x']); return; } catch { /* not ignored yet */ }
+    const ex = path.resolve(parent, run(['rev-parse', '--git-path', 'info/exclude']));
+    fs.mkdirSync(path.dirname(ex), { recursive: true });
+    const cur = fs.existsSync(ex) ? fs.readFileSync(ex, 'utf8') : '';
+    if (!/^\/?\.audit\/?\s*$/m.test(cur)) fs.appendFileSync(ex, (cur && !cur.endsWith('\n') ? '\n' : '') + '.audit/\n');
+  } catch { /* best effort */ }
+}
+export function ensureDir(dir) { fs.mkdirSync(dir, { recursive: true }); ignoreAuditLocally(dir); return dir; }
 
 export function writeOut(dir, name, text) {
   ensureDir(dir);

@@ -33,17 +33,23 @@ This audit builds the map first, then hunts against it, then fixes with a safety
 ## Step 1. Find out where you are
 
 1. If `<root>/.audit/STATE.md` exists: read it, then read the last 20 lines of its Log. **Resume** (Step 3).
+   If that audit is finished and `.audit/audited.json` exists, this is a **re-audit**: run `fresh.mjs <root> --write`,
+   then `delta.mjs <root> --write`. Re-verify the findings/workflows it lists, map and hunt the code it calls
+   unmapped, run `sweep.mjs`; do not start over.
 2. If not: **start** a new audit (Step 2).
 
 ## Step 2. Start
 
-Ask the person only what you cannot find out yourself. At most these three, in one message:
+Ask the person only what you cannot find out yourself. At most these four, in one message:
 
 1. Which folder is the root, and which repos are in scope? (default: every git repo under the root)
 2. Profile: `quick` (top workflows, highest-risk bug classes only), `standard` (default), `deep` (every
    unit, second-pass verification of every finding).
 3. May I run the repos' tests, build and local servers? (Needed for the baseline and for reproductions.)
    Never touch production data or real credentials either way.
+4. Report only, or fix too? Default **audit-only**: find, prove and report; change no code. Write
+   `mode: audit-and-fix` and `fix-approved: all` (or the finding IDs) in `STATE.md` **only when the person
+   says so**. The person may want to cross-check the findings first; `validate.mjs` rejects a fix without it.
 
 If they cannot answer, pick the defaults, say so in one line, and go.
 
@@ -72,7 +78,7 @@ Read the Phases checklist in `STATE.md`. Take the first unchecked phase:
 | 2 workflows | audit-map | the workflows that cover money, access, data writes and background jobs are traced |
 | 3 invariants | audit-map | each workflow's protected data has invariants with all writers listed |
 | 4 hunt | audit-hunt | every ledger unit is `covered` or `out-of-scope` |
-| 5 fix | audit-fix | every confirmed finding is `fixed` or `wontfix` (with the person's say) |
+| 5 fix | audit-fix | only if `fix-approved` allows it: each approved finding is `fixed`. In audit-only mode, skip to 6 |
 | 6 report | this skill (Step 5) | `report.md` written, `validate.mjs` passes |
 
 Phases 4 and 5 can alternate: hunt a slice, fix its confirmed findings, sweep, continue.
@@ -102,6 +108,7 @@ If the skill named above is not installed, read its SKILL.md from the same `skil
 node core/scripts/sweep.mjs <root>
 node core/scripts/validate.mjs <root>
 node core/scripts/report.mjs <root>
+node core/scripts/fresh.mjs <root> --write --mark   # records the audited commits for the next re-audit
 ```
 
 Open `.audit/report.md` and fill the two comment blocks: a five-line executive summary (state of the
@@ -251,7 +258,7 @@ Duplicate check: search `findings.md` for the same `where` or class before addin
 ### 5. Verify every candidate (the second pass)
 Do this for each candidate, ideally with a fresh subagent that has not seen your reasoning (give it
 only the claim and the file paths). With no subagent, close your notes, re-read the lines from
-scratch and try to **disprove** the claim.
+scratch and try to **disprove** the claim. "verifier-prompt" in REFERENCE MATERIAL is a ready prompt for that subagent.
 
 1. Restate the claim as one sentence: "An actor X can do Y, which causes Z."
 2. Find the exact lines. Quote them in `evidence`.
@@ -262,7 +269,7 @@ scratch and try to **disprove** the claim.
    side effects (emails, payments). Put the command in `repro` and a line in `repro.txt`
    (it must exit non-zero while the bug exists).
 5. Decide the verdict:
-   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity`.
+   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity` and `preconditions` (who can trigger it, what must already be true: "any signed-in doctor", "needs admin", "only on a legacy account"). A bug nobody can reach is not high.
    - `needs-validation`: depends on something outside the code (live config, database state, a
      deployed rule). Write in `verdict-note` exactly what must be checked and where.
    - `rejected`: something stops it, or it is intended behaviour. Write why in `verdict-note`.
@@ -325,7 +332,8 @@ that proves the bug is gone. This skill makes both impossible to skip.
 
 Prerequisites: a `confirmed` finding in `.audit/findings.md` with a `repro`, and `.audit/relations.md`.
 `<skill>` = the folder containing this SKILL.md. `<root>` = folder containing the repos.
-Check first: `node core/scripts/fresh.mjs <root>` says READY (fixes go on the latest code of the branch the
+Check first: `.audit/STATE.md` says `fix-approved:` for this finding (or `all`). If it says `none`, **stop**:
+the person has not asked for fixes; report the finding instead. `node core/scripts/fresh.mjs <root>` says READY (fixes go on the latest code of the branch the
 person names; fetch the remote first, never trust the local `origin/*`). `.audit/baseline.md` exists (known failing tests before any fix). If not, create it now
 (run each repo's tests/typecheck/build once, record counts), before changing anything.
 
@@ -346,6 +354,7 @@ imports the repo's own TypeScript and a fake database: `node --experimental-tran
 ./ts-register.mjs probe.mjs <repo>` (Node 22.7+; `init.mjs` puts `ts-register.mjs`, `ts-hooks.mjs` and
 `probe-mockdb.mjs` there). Exit 1 while the bug exists, 0 when fixed. It runs the real function, so
 it is stronger than reading the code. If the import chain needs a package, stub that one module in the probe.
+Older Node: `bun probe.mjs <repo>` runs the same probe; see `stack-hints.md`.
 
 If you cannot build a red reproduction, stop and say why in the finding (`needs-validation`). Do not
 fix what you cannot show.
@@ -453,6 +462,8 @@ below.
 - root: .
 - started: 2026-11-30
 - profile: standard          # quick | standard | deep
+- mode: audit-only            # audit-only | audit-and-fix
+- fix-approved: none          # none | all | FND-001, FND-004
 - repos: repoA, repoB
 
 ## Phases
@@ -534,6 +545,7 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 - repo: repoB
 - class: quota             # one bug class from the hunt checklist
 - where: api/quota.ts:140
+- preconditions: who can trigger it and what must already be true (e.g. any signed-in doctor; needs 2 of 5 milestones done)
 - workflow: WF-01
 - invariant: INV-001
 - evidence: what you read or ran, with file:line. Quote the exact lines.
@@ -548,7 +560,10 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 Rules `validate.mjs` enforces:
 
 - IDs are unique (`FND-###`, `INV-###`, `WF-##`, `REL-###`).
-- `confirmed` needs `severity`, `where`, `evidence`, `repro`.
+- `confirmed` needs `severity`, `where`, `evidence`, `repro`. A confirmed `critical`/`high` finding without
+  `preconditions` gets a warning: severity is only honest when it says who can actually exploit it.
+- Nothing may be `fixed` (or logged in fixlog.md) while STATE.md says `fix-approved: none`, or lists other IDs.
+  Audit-only is the default; the person must say yes to fixes.
 - `fixed` needs `fix`, `regression-test`, `blast-radius`.
 - `rejected` and `needs-validation` need `verdict-note`.
 - A ledger row marked `covered` must not reference a finding still `candidate`.
@@ -796,6 +811,8 @@ Short, concrete things that bite in common stacks. Verify against the code; do n
 - Plain Node 22.7+ can run the repo's `.ts` with `--experimental-transform-types` plus the resolver
   in `.audit/probes/ts-register.mjs` (extensionless imports). Fails on tsconfig path aliases, JSX and
   npm packages: stub those. Use it for repro probes and to check what a function really returns.
+- Older Node? `bun probe.mjs <repo>` runs `.ts` natively (same probe), or `npx tsx probe.mjs <repo>` when tsx
+  is installed. Neither: build the probe from a copy of the function (say so in the finding).
 
 ## Firebase / Firestore
 - Security rules cannot count documents, cannot call servers, and cannot enforce rate limits. Anything

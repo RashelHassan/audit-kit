@@ -29,6 +29,8 @@ below.
 - root: .
 - started: 2026-11-30
 - profile: standard          # quick | standard | deep
+- mode: audit-only            # audit-only | audit-and-fix
+- fix-approved: none          # none | all | FND-001, FND-004
 - repos: repoA, repoB
 
 ## Phases
@@ -110,6 +112,7 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 - repo: repoB
 - class: quota             # one bug class from the hunt checklist
 - where: api/quota.ts:140
+- preconditions: who can trigger it and what must already be true (e.g. any signed-in doctor; needs 2 of 5 milestones done)
 - workflow: WF-01
 - invariant: INV-001
 - evidence: what you read or ran, with file:line. Quote the exact lines.
@@ -124,7 +127,10 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 Rules `validate.mjs` enforces:
 
 - IDs are unique (`FND-###`, `INV-###`, `WF-##`, `REL-###`).
-- `confirmed` needs `severity`, `where`, `evidence`, `repro`.
+- `confirmed` needs `severity`, `where`, `evidence`, `repro`. A confirmed `critical`/`high` finding without
+  `preconditions` gets a warning: severity is only honest when it says who can actually exploit it.
+- Nothing may be `fixed` (or logged in fixlog.md) while STATE.md says `fix-approved: none`, or lists other IDs.
+  Audit-only is the default; the person must say yes to fixes.
 - `fixed` needs `fix`, `regression-test`, `blast-radius`.
 - `rejected` and `needs-validation` need `verdict-note`.
 - A ledger row marked `covered` must not reference a finding still `candidate`.

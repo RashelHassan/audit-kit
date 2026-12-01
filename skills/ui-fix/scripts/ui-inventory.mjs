@@ -36,11 +36,20 @@ json.screens = { routes, stateScreens: [...stateScreens.keys()], htmlPages };
 const comps = src.filter((x) => /(?:^|\/)(?:components?|ui|views?|screens?|pages?)\//i.test(x.rel) && /\.(?:[jt]sx|vue|svelte)$/.test(x.rel)).map((x) => [x.rel, x.text.split('\n').length]).sort((a, b) => b[1] - a[1]);
 
 // ---- c. tokens -----------------------------------------------------------------------
-const tokens = []; const declared = new Set();
-for (const x of styles) for (const b of x.text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-  if (!/:root|html|body|\[data-theme|\.dark|@theme|@media/i.test(b[1])) continue;
-  for (const d of b[2].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) { tokens.push([d[1], d[2].trim().slice(0, 40), L(x, b.index)]); declared.add(d[1]); }
+const tokens = []; const declared = new Set(); const darkSet = new Set();
+/** [start,end) of every `@media (prefers-color-scheme: dark) { ... }` body, by brace matching. */
+const darkRanges = (text) => { const r = []; for (const m of text.matchAll(/@media[^{]*prefers-color-scheme:\s*dark[^{]*\{/g)) { let d = 1, i = m.index + m[0].length; while (i < text.length && d) { const c = text[i++]; if (c === '{') d++; else if (c === '}') d--; } r.push([m.index, i]); } return r; };
+for (const x of styles) {
+  const dr = darkRanges(x.text);
+  for (const b of x.text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/:root|html|body|\[data-theme|\.dark|@theme|@media/i.test(b[1])) continue;
+    const isDark = /\.dark\b|data-theme=["']?dark/.test(b[1]) || dr.some(([s0, e0]) => b.index > s0 && b.index < e0);
+    for (const d of b[2].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) { tokens.push([d[1], d[2].trim().slice(0, 40), L(x, b.index)]); declared.add(d[1]); if (isDark) darkSet.add(d[1]); }
+  }
 }
+// exact counts per family, e.g. --color-onboarding-* : 40 (28 without a dark value)
+const groupOf = (t) => '--' + t.slice(2).split('-').slice(0, 2).join('-') + '-*';
+const groups = new Map(); for (const t of declared) { const g = groupOf(t); const e = groups.get(g) || { n: 0, light: 0 }; e.n++; if (!darkSet.has(t)) e.light++; groups.set(g, e); }
 const varUse = new Map();
 for (const x of codeAndCss) for (const m of x.text.matchAll(/var\(\s*(--[\w-]+)/g)) count(varUse, m[1]);
 const twVarUse = new Set(); for (const x of src) for (const m of x.text.matchAll(/\(--([\w-]+)\)/g)) twVarUse.add('--' + m[1]);
@@ -134,7 +143,7 @@ const top = (m, n = 10) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 let md = `# UI inventory: ${path.basename(repo)} (${new Date().toISOString().slice(0, 10)})\n\n> Static scan. Heuristics only: confirm each lead by looking at the rendered screen. Nothing here was SEEN.\n\n`;
 md += `## Top things to look at first\n\n${flags.length ? flags.map((f, i) => `${i + 1}. ${f}`).join('\n') : '_no automatic flags_'}\n\n`;
 md += `## Screens\n\n- router routes: ${cap(routes.map((r) => `\`${r[1]}\` (${r[2]})`), 20).join(', ') || 'none found'}\n- state-based screens (heuristic, no router): ${cap([...stateScreens].map(([k, w]) => `\`${k}\` (${w})`), 25).join(', ') || 'none found'}\n- static html pages: ${htmlPages.join(', ') || 'none'}\n- component files: ${comps.length}; largest:\n${mdTable(['file', 'lines'], comps.slice(0, 12))}\n`;
-md += `## Design tokens\n\n- declared custom properties: ${declared.size}; used via var(): ${[...declared].filter((t) => varUse.has(t)).length}; DESIGN.md/token files: ${designDoc.join(', ') || 'none'}; dark mode: ${darkMode.join(', ') || 'none found'}\n- dead tokens (declared, never used): ${deadTokens.length}${deadTokens.length ? ' e.g. ' + cap(deadTokens, 8).join(', ') : ''}\n- var(--x) used but never declared: ${undeclared.length}${undeclared.length ? ' e.g. ' + cap(undeclared, 8).join(', ') : ''}\n\n`;
+md += `## Design tokens\n\n- declared custom properties: ${declared.size}; used via var(): ${[...declared].filter((t) => varUse.has(t)).length}; DESIGN.md/token files: ${designDoc.join(', ') || 'none'}; dark mode: ${darkMode.join(', ') || 'none found'}\n- token families (exact counts; "no dark" = declared but never redefined for dark): ${[...groups].sort((p, q) => q[1].n - p[1].n).slice(0, 10).map(([g, e]) => `\`${g}\` ${e.n}${darkMode.length ? ` (${e.light} no dark)` : ''}`).join(', ') || 'none'}\n- dead tokens (declared, never used): ${deadTokens.length}${deadTokens.length ? ' e.g. ' + cap(deadTokens, 8).join(', ') : ''}\n- var(--x) used but never declared: ${undeclared.length}${undeclared.length ? ' e.g. ' + cap(undeclared, 8).join(', ') : ''}\n\n`;
 md += `## Palette report\n\n- brand token: ${brandTok ? `${brandTok[0]} = ${brandTok[1]} (family: ${brandFam})` : 'none detected'}\n- colour uses by hue family:\n${mdTable(['family', 'uses', '%'], [...fam].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n, Math.round((n / totalCol) * 100) + '%']))}\n- Tailwind palette families used: ${top(twUse, 12).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}\n- token vs raw: ${tokenUses} var() uses vs ${litTotal} raw literals / palette classes\n\n**Most used raw colours**\n\n${mdTable(['value', 'uses', 'most used in'], top(lit, 15).map(([h, n]) => [h, n, top(litFiles.get(h), 2).map(([f, c]) => `${f} (${c})`).join(', ')]))}\n`;
 if (near.length) md += `**Raw colours that match an existing token (replace with var())**\n\n${mdTable(['value', 'uses', 'token'], near.slice(0, 15))}\n`;
 if (offFiles.length) md += `**Files using raw Tailwind palette classes (bypass the brand tokens; shades drift from ${brandTok ? brandTok[0] : 'the brand'}; check these first)**\n\n${mdTable(['file', 'palette-class uses', 'families'], offFiles.slice(0, 15).map(([f, [n, s]]) => [f, n, [...s].join(', ')]))}\n`;
@@ -145,7 +154,7 @@ md += `## Motion\n\n- animation/transition declarations: ${anim}; reduced-motion
 md += `## i18n and scripts\n\n- locale files: ${localeDirs.join(', ') || 'none found'}\n- script characters in source: ${Object.entries(scriptCount).map(([k, n]) => `${k} ${n}`).join(', ') || 'Latin only'}\n- physical vs logical direction utilities: ${physical} vs ${logical}${noWrapBn ? `\n- truncate/nowrap uses in an app with Bengali text: ${noWrapBn} (check long Bangla strings for clipping)` : ''}\n\n`;
 md += `## Static accessibility smells\n\n${Object.entries(smells).map(([k, v]) => `- ${k}: ${v.length}${v.length ? ' (' + cap(v, 3).join(', ') + ')' : ''}`).join('\n')}\n`;
 json.flags = flags; json.palette = { brand: brandTok, families: Object.fromEntries(fam), twFamilies: Object.fromEntries(twUse), tokenUses, rawUses: litTotal };
-json.tokens = { declared: [...declared], dead: deadTokens, undeclared }; json.type = { fonts: Object.fromEntries(fonts), sizes: sizes.size }; json.shape = { radii: Object.fromEntries(radii) };
+json.tokens = { families: Object.fromEntries(groups), withDark: [...darkSet], declared: [...declared], dead: deadTokens, undeclared }; json.type = { fonts: Object.fromEntries(fonts), sizes: sizes.size }; json.shape = { radii: Object.fromEntries(radii) };
 writeOut(out, 'ui-inventory.md', md); writeOut(out, 'ui-inventory.json', JSON.stringify(json, null, 2));
 console.log(md);
 console.error(`\nWrote ${posix(path.join(out, 'ui-inventory.md'))}`);

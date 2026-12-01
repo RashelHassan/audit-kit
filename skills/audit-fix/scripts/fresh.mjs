@@ -3,12 +3,13 @@
 // Born from a trial run that audited a stale clone (single-branch refspec, so `git fetch` never moved
 // origin/main) and reported bugs that were already fixed on the real main.
 //
-//   node fresh.mjs <root> [--branch main] [--offline] [--write] [--json]
+//   node fresh.mjs <root> [--branch main] [--offline] [--write] [--mark] [--json]
 //
 // For each repo under <root> it asks the REMOTE (git ls-remote, never the local tracking refs) which
 // commit the default branch is at, and compares it with the commit you have checked out.
 // Exit codes: 0 all fresh, 2 something is stale/behind/diverged/off-branch, 1 usage error.
-// --write records the audited commits in <root>/.audit/fresh.md (init.mjs and STATE.md point to it).
+// --write records this report in <root>/.audit/fresh.md. --mark records each repo's commit in .audit/audited.json
+// (do it when the report is final); delta.mjs uses it to re-audit only what changed afterwards.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -16,7 +17,7 @@ import { parseArgs, findRepos, git, ensureDir } from './lib/common.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args._[0]) {
-  console.log('Usage: node fresh.mjs <root> [--branch main] [--offline] [--write] [--json]\nChecks every repo under <root> against its REAL remote head (git ls-remote) and flags stale, shallow, single-branch, detached or off-branch checkouts.');
+  console.log('Usage: node fresh.mjs <root> [--branch main] [--offline] [--write] [--mark] [--json]\nChecks every repo under <root> against its REAL remote head (git ls-remote) and flags stale, shallow, single-branch, detached or off-branch checkouts.');
   process.exit(args.help ? 0 : 1);
 }
 const root = path.resolve(args._[0]);
@@ -106,6 +107,12 @@ const FIX = {
   lines.push(bads.length ? `**NOT READY**: ${bads.map((r) => r.name).join(', ')} must be brought up to date before the audit (see above).` : '**READY**: every checked repo matches its remote head.');
   const out = lines.join('\n');
   console.log(out);
+  if (args.mark) {
+    const dir = ensureDir(path.join(root, '.audit'));
+    const rec = {}; for (const r of results) if (r.head) rec[r.name] = { sha: r.head, branch: r.branch, remote: r.origin || '', date: new Date().toISOString().slice(0, 10) };
+    fs.writeFileSync(path.join(dir, 'audited.json'), JSON.stringify(rec, null, 2) + '\n');
+    console.log(`\nmarked as audited: ${Object.entries(rec).map(([n, v]) => `${n}@${v.sha.slice(0, 7)}`).join(', ')} (.audit/audited.json; delta.mjs diffs against it next time)`);
+  }
   if (args.write) {
     const dir = ensureDir(path.join(root, '.audit'));
     fs.writeFileSync(path.join(dir, 'fresh.md'), out + '\n');

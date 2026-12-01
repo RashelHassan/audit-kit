@@ -47,6 +47,19 @@ try {
   const red = ids.filter((id) => probe(base, id) === 1);
   ok(red.length === ids.length, `all ${ids.length} probes are red on the seeded code`, `green: ${ids.filter((i) => !red.includes(i))}`);
 
+  // .audit/ must not leak into a repo's git history: init/ui scripts add it to the local exclude file
+  const leak = workspace('leak', { init: false }); git(path.join(leak, 'clinic-api'), 'add', '-A');
+  node([path.join(kit, 'core/scripts/init.mjs'), path.join(leak, 'clinic-api'), '--offline']);
+  node([path.join(kit, 'core/ui-scripts/ui-inventory.mjs'), path.join(leak, 'clinic-desk')]);
+  const st1 = git(path.join(leak, 'clinic-api'), 'status', '--porcelain').stdout + git(path.join(leak, 'clinic-desk'), 'status', '--porcelain').stdout;
+  ok(!/\.audit/.test(st1), 'audit output is excluded locally and never shows in git status', st1);
+  // UI helpers: oklch parsing, Tailwind class pairs -> hex
+  const { parseColor, toHex } = await import(path.join(kit, 'core/ui-scripts/lib/color.mjs'));
+  ok(toHex(parseColor('oklch(98.4% 0.003 247.858)')) === '#f8fafc' && toHex(parseColor('oklch(98.5% 0 none)')) === '#fafafa', 'color.mjs parses oklch() (Tailwind v4 palette values)');
+  const twDir = path.join(tmp, 'tw'); fs.mkdirSync(twDir);
+  fs.writeFileSync(path.join(twDir, 'A.tsx'), 'export const A = () => <button className="px-3 text-xs text-white bg-teal-600 hover:bg-teal-700 dark:bg-slate-800">x</button>;\nexport const B = () => <p className="text-slate-400">no bg</p>;\n');
+  const tw = node([path.join(kit, 'core/ui-scripts/tw-pairs.mjs'), twDir]);
+  ok(/#ffffff #009689 light:text-white_on_bg-teal-600\[xs\]/.test(tw.stdout) && /#ffffff #1d293d dark:/.test(tw.stdout) && /1 strings with a text colour but no background/.test(tw.stdout), 'tw-pairs.mjs resolves class pairs (light and dark), ignores hover:, reports unpaired text', tw.stdout.slice(0, 600));
   // 2. each fix turns exactly its own probe green
   for (const b of key.bugs) {
     const ws = workspace('fix-' + b.id, { fixes: [b.fix], init: false });
@@ -75,8 +88,28 @@ try {
   fs.writeFileSync(path.join(base, '.audit', 'repro.txt'), key.bugs.map((b, i) => `FND-${String(i + 1).padStart(3, '0')} | . | ${b.repro}`).join('\n') + '\n');
   const v = node([path.join(kit, 'core/scripts/validate.mjs'), base]);
   ok(!/^ERROR/m.test(v.stdout), 'validate.mjs accepts the generated findings', v.stdout.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 4).join('\n'));
+  ok(/high without "preconditions"/.test(v.stdout), 'validate.mjs warns when a high finding lacks preconditions');
+  // audit-only gate: a fixed finding needs the person's approval in STATE.md
+  const gateWs = workspace('gate');
+  const gf = path.join(gateWs, '.audit');
+  fs.writeFileSync(path.join(gf, 'findings.md'), '# Findings\n\n### FND-001 | x\n- status: fixed\n- severity: low\n- where: a.mjs:1\n- evidence: e\n- repro: r\n- fix: f\n- regression-test: t\n- blast-radius: b\n');
+  fs.writeFileSync(path.join(gf, 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node -e 0\n');
+  fs.writeFileSync(path.join(gf, 'fixlog.md'), '# Fix log\n');
+  const gv1 = node([path.join(kit, 'core/scripts/validate.mjs'), gateWs]);
+  ok(/fix-approved does not allow/.test(gv1.stdout) && gv1.status === 1, 'validate.mjs rejects a fixed finding while fix-approved is none', gv1.stdout.slice(0, 300));
+  const st = path.join(gf, 'STATE.md'); fs.writeFileSync(st, fs.readFileSync(st, 'utf8').replace('fix-approved: none', 'fix-approved: FND-001'));
+  const gv2 = node([path.join(kit, 'core/scripts/validate.mjs'), gateWs]);
+  ok(!/fix-approved does not allow/.test(gv2.stdout), 'validate.mjs accepts it once the person approved that finding', gv2.stdout.slice(0, 300));
   const sw = node([path.join(kit, 'core/scripts/sweep.mjs'), base], { env: { ...process.env, AUDIT_ROOT: base } });
   ok(sw.status === 0 && (sw.stdout.match(/STILL RED/g) || []).length >= ids.length, 'sweep reports every confirmed bug as STILL RED (known open), no regression', sw.stdout.slice(0, 500));
+  // re-audit: mark commits, change a file the audit refers to plus a new one, expect delta to say so
+  node([path.join(kit, 'core/scripts/fresh.mjs'), base, '--mark', '--offline']);
+  ok(fs.existsSync(path.join(base, '.audit', 'audited.json')), 'fresh.mjs --mark writes audited.json');
+  const api = path.join(base, 'clinic-api');
+  fs.appendFileSync(path.join(api, 'src', 'admin.mjs'), '\n// touched\n'); fs.writeFileSync(path.join(api, 'src', 'brand-new.mjs'), 'export const x = 1;\n');
+  git(api, 'add', '-A'); git(api, 'commit', '-qm', 'change');
+  const dl = node([path.join(kit, 'core/scripts/delta.mjs'), base]);
+  ok(/admin\.mjs.*FND-001/.test(dl.stdout) && /brand-new\.mjs/.test(dl.stdout) && /clinic-desk[\s\S]*unchanged/.test(dl.stdout), 'delta.mjs maps a changed file to its finding, lists new unmapped code, sees the other repo unchanged', dl.stdout.slice(0, 700));
   const s1 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), fpath, '--json']).stdout);
   ok(s1.found === 8 && s1.falseAlarms === 0, 'scorer: perfect audit = 8/8, 0 false alarms', JSON.stringify({ found: s1.found, fa: s1.falseAlarms, miss: Object.values(s1.detail.bugs).filter((b) => b.state === 'MISSED').map((b) => b.id) }));
 

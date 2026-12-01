@@ -40,7 +40,7 @@ Duplicate check: search `findings.md` for the same `where` or class before addin
 ### 5. Verify every candidate (the second pass)
 Do this for each candidate, ideally with a fresh subagent that has not seen your reasoning (give it
 only the claim and the file paths). With no subagent, close your notes, re-read the lines from
-scratch and try to **disprove** the claim.
+scratch and try to **disprove** the claim. `references/verifier-prompt.md` is a ready prompt for that subagent.
 
 1. Restate the claim as one sentence: "An actor X can do Y, which causes Z."
 2. Find the exact lines. Quote them in `evidence`.
@@ -51,7 +51,7 @@ scratch and try to **disprove** the claim.
    side effects (emails, payments). Put the command in `repro` and a line in `repro.txt`
    (it must exit non-zero while the bug exists).
 5. Decide the verdict:
-   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity`.
+   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity` and `preconditions` (who can trigger it, what must already be true: "any signed-in doctor", "needs admin", "only on a legacy account"). A bug nobody can reach is not high.
    - `needs-validation`: depends on something outside the code (live config, database state, a
      deployed rule). Write in `verdict-note` exactly what must be checked and where.
    - `rejected`: something stops it, or it is intended behaviour. Write why in `verdict-note`.

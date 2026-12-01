@@ -10,7 +10,8 @@ that proves the bug is gone. This skill makes both impossible to skip.
 
 Prerequisites: a `confirmed` finding in `.audit/findings.md` with a `repro`, and `.audit/relations.md`.
 `<skill>` = the folder containing this SKILL.md. `<root>` = folder containing the repos.
-Check first: `node <skill>/scripts/fresh.mjs <root>` says READY (fixes go on the latest code of the branch the
+Check first: `.audit/STATE.md` says `fix-approved:` for this finding (or `all`). If it says `none`, **stop**:
+the person has not asked for fixes; report the finding instead. `node <skill>/scripts/fresh.mjs <root>` says READY (fixes go on the latest code of the branch the
 person names; fetch the remote first, never trust the local `origin/*`). `.audit/baseline.md` exists (known failing tests before any fix). If not, create it now
 (run each repo's tests/typecheck/build once, record counts), before changing anything.
 
@@ -31,6 +32,7 @@ imports the repo's own TypeScript and a fake database: `node --experimental-tran
 ./ts-register.mjs probe.mjs <repo>` (Node 22.7+; `init.mjs` puts `ts-register.mjs`, `ts-hooks.mjs` and
 `probe-mockdb.mjs` there). Exit 1 while the bug exists, 0 when fixed. It runs the real function, so
 it is stronger than reading the code. If the import chain needs a package, stub that one module in the probe.
+Older Node: `bun probe.mjs <repo>` runs the same probe; see `stack-hints.md`.
 
 If you cannot build a red reproduction, stop and say why in the finding (`needs-validation`). Do not
 fix what you cannot show.

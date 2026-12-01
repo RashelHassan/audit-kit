@@ -1,4 +1,4 @@
-// Colour helpers (no dependencies). parseColor handles #rgb #rrggbb #rrggbbaa rgb() rgba() hsl() hsla().
+// Colour helpers (no dependencies). parseColor handles #rgb #rrggbb #rrggbbaa rgb() rgba() hsl() hsla() oklch().
 export function parseColor(input) {
   const s = String(input).trim().toLowerCase();
   let m = s.match(/^#([0-9a-f]{3,8})$/);
@@ -16,6 +16,15 @@ export function parseColor(input) {
     const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, p = 2 * l - q;
     const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
     return { r: Math.round(f(h + 1 / 3) * 255), g: Math.round(f(h) * 255), b: Math.round(f(h - 1 / 3) * 255), a: m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]) };
+  }
+  m = s.match(/^oklch\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+|none)(?:deg)?(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+  if (m) { // CSS Color 4: oklch -> oklab -> linear sRGB -> gamma; out-of-gamut values are clamped (like a browser's sRGB fallback)
+    const L = m[1].endsWith('%') ? parseFloat(m[1]) / 100 : parseFloat(m[1]); const C = m[2].endsWith('%') ? (parseFloat(m[2]) / 100) * 0.4 : parseFloat(m[2]); const H = ((m[3] === 'none' ? 0 : parseFloat(m[3])) * Math.PI) / 180;
+    const a_ = C * Math.cos(H), b_ = C * Math.sin(H);
+    const l = (L + 0.3963377774 * a_ + 0.2158037573 * b_) ** 3, mm = (L - 0.1055613458 * a_ - 0.0638541728 * b_) ** 3, ss = (L - 0.0894841775 * a_ - 1.291485548 * b_) ** 3;
+    const lin = [4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * ss, -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * ss, -0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * ss];
+    const g = (v) => { v = Math.max(0, Math.min(1, v)); return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)); };
+    return { r: g(lin[0]), g: g(lin[1]), b: g(lin[2]), a: m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]) };
   }
   return null;
 }

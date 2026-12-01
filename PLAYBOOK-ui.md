@@ -19,7 +19,8 @@ An audit that only reads code misses what users see; one that only looks at pict
 is wrong. This skill does both, and it is honest about what it could not see.
 
 `<skill>` = the folder containing this SKILL.md. `<repo>` = the app's repo. Run scripts with `node`
-(18+). Output goes to `<repo>/.audit/ui/` (or `<root>/.audit/ui/` when it sits beside a bug-hunt audit).
+(18+). Output goes to `<repo>/.audit/ui/` (or `<root>/.audit/ui/` when it sits beside a bug-hunt audit); the scripts
+add `.audit/` to the repo's local-only git exclude, so nothing leaks into commits. Say so if asked.
 References: "checklist" in REFERENCE MATERIAL (what to check), "palette-and-tokens" in REFERENCE MATERIAL,
 "states-and-stress" in REFERENCE MATERIAL, "i18n-scripts" in REFERENCE MATERIAL.
 
@@ -76,11 +77,15 @@ Defaults: widths 375, 768, 1440; light and dark. Options: `--storage state.json`
 `--offline`, `--reduced-motion`, `--ignore <text>` (known noise such as blocked font hosts).
 Apps without URL routes (tabs switched by state): use `--actions` with click steps to reach each screen.
 
-**App cannot run** (no install, no network)? Stay code-only, but you can still get facts: resolve each
-Tailwind class to its hex value and run `contrast.mjs --pairs file` (lines: `#fg #bg label`; a comment
-starts with `# ` or `//`); and for a suspected layout bug, build a tiny HTML replica of just that
-positioning rule, render it with Playwright at 375 and 1440, and say in the evidence that it is a
-replica, not the app. Verdict is `Incomplete` and unseen findings stay `not-seen`.
+**App cannot run** (no install, no network)? Stay code-only, but you can still get facts:
+`node core/ui-scripts/tw-pairs.mjs <repo>/src --theme-css <main css> --out pairs.txt` resolves every
+text-colour/background class pair to hex (Tailwind v4 palette plus the app's own `--color-*` tokens), then
+`node core/ui-scripts/contrast.mjs --pairs pairs.txt` gives the ratios. It only pairs colours that sit in the
+same class string; a text colour whose background comes from a parent (listed as "not paired") you check by
+hand: `contrast.mjs '#fg' '#bg'`. Never use remembered hex values: Tailwind v3 and v4 shades differ.
+For a suspected layout bug, build a tiny HTML replica of just that positioning rule, render it with
+Playwright at 375 and 1440, and say in the evidence that it is a replica, not the app. Verdict is
+`Incomplete` and unseen findings stay `not-seen`.
 
 Open `ui-gates.md`. **Hard gates** (any failure is a finding): console errors 0; no 5xx or failed
 requests; no horizontal overflow; axe critical 0; axe serious 0. Then **open the screenshots** for the

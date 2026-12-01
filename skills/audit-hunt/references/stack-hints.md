@@ -6,6 +6,8 @@ Short, concrete things that bite in common stacks. Verify against the code; do n
 - Plain Node 22.7+ can run the repo's `.ts` with `--experimental-transform-types` plus the resolver
   in `.audit/probes/ts-register.mjs` (extensionless imports). Fails on tsconfig path aliases, JSX and
   npm packages: stub those. Use it for repro probes and to check what a function really returns.
+- Older Node? `bun probe.mjs <repo>` runs `.ts` natively (same probe), or `npx tsx probe.mjs <repo>` when tsx
+  is installed. Neither: build the probe from a copy of the function (say so in the finding).
 
 ## Firebase / Firestore
 - Security rules cannot count documents, cannot call servers, and cannot enforce rate limits. Anything
