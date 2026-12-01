@@ -61,7 +61,7 @@ function inspect(repo, { offline = false, branch = '' } = {}) {
   const tracking = git(repo, ['rev-parse', '--verify', '-q', `refs/remotes/origin/${r.audit}`]);
   if (tracking && tracking !== r.remoteHead) r.flags.push(`TRACKING-REF-STALE(origin/${r.audit}=${tracking.slice(0, 7)})`);
 
-  if (r.branch !== r.audit) r.flags.push(`NOT-ON-${r.audit}`);
+  if (r.branch !== r.audit && r.branch !== 'HEAD') r.flags.push(`NOT-ON-${r.audit}`); // a detached HEAD is judged by its commit alone
   const have = !!git(repo, ['cat-file', '-t', r.remoteHead]);
   if (r.head === r.remoteHead) r.verdict = r.branch === r.audit || r.branch === 'HEAD' ? 'FRESH' : 'FRESH-OTHER-BRANCH';
   else if (!have) r.verdict = 'STALE';
@@ -72,6 +72,8 @@ function inspect(repo, { offline = false, branch = '' } = {}) {
     else r.verdict = 'DIVERGED';
   }
   if (r.flags.some((f) => f.startsWith('NOT-ON-')) && r.verdict === 'FRESH') r.verdict = 'FRESH-OTHER-BRANCH';
+  // when the commit is current, clone-shape warnings no longer matter for freshness
+  if (r.verdict === 'FRESH') r.flags = r.flags.filter((f) => f !== 'SINGLE-BRANCH' && !f.startsWith('REFSPEC-'));
   return r;
 }
 

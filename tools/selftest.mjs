@@ -60,6 +60,23 @@ try {
   fs.writeFileSync(path.join(twDir, 'A.tsx'), 'export const A = () => <button className="px-3 text-xs text-white bg-teal-600 hover:bg-teal-700 dark:bg-slate-800">x</button>;\nexport const B = () => <p className="text-slate-400">no bg</p>;\n');
   const tw = node([path.join(kit, 'core/ui-scripts/tw-pairs.mjs'), twDir]);
   ok(/#ffffff #009689 light:text-white_on_bg-teal-600\[xs\]/.test(tw.stdout) && /#ffffff #1d293d dark:/.test(tw.stdout) && /1 strings with a text colour but no background/.test(tw.stdout), 'tw-pairs.mjs resolves class pairs (light and dark), ignores hover:, reports unpaired text', tw.stdout.slice(0, 600));
+  // fresh.mjs against a real remote: stale single-branch clone, then a detached HEAD exactly on the remote head
+  const fx = path.join(tmp, 'fresh'); fs.mkdirSync(fx);
+  git(fx, 'init', '-q', '--bare', '-b', 'main', 'remote.git');
+  git(fx, 'clone', '-q', 'remote.git', 'seed'); const seed = path.join(fx, 'seed');
+  git(seed, 'checkout', '-q', '-b', 'main'); fs.writeFileSync(path.join(seed, 'f'), 'a'); git(seed, 'add', '-A'); git(seed, 'commit', '-qm', 'one'); git(seed, 'push', '-q', 'origin', 'main');
+  git(seed, 'checkout', '-q', '-b', 'test'); fs.writeFileSync(path.join(seed, 'g'), 't'); git(seed, 'add', '-A'); git(seed, 'commit', '-qm', 't'); git(seed, 'push', '-q', 'origin', 'test');
+  fs.mkdirSync(path.join(fx, 'ws'));
+  git(fx, 'clone', '-q', '--single-branch', '-b', 'test', 'file://' + path.join(fx, 'remote.git'), path.join('ws', 'stale'));
+  git(seed, 'checkout', '-q', 'main'); fs.appendFileSync(path.join(seed, 'f'), 'b'); git(seed, 'commit', '-qam', 'two'); git(seed, 'push', '-q', 'origin', 'main');
+  const fr = (extra = []) => JSON.parse(node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws'), '--json', ...extra]).stdout);
+  const stale = fr().find((r) => r.name === 'stale');
+  ok(stale.verdict === 'STALE' && stale.flags.includes('SINGLE-BRANCH') && stale.flags.some((f) => f.startsWith('NOT-ON-main')), 'fresh.mjs flags a single-branch clone whose main moved as STALE', JSON.stringify(stale));
+  git(path.join(fx, 'ws', 'stale'), 'fetch', '-q', 'origin', 'main'); git(path.join(fx, 'ws', 'stale'), 'checkout', '-q', '--detach', 'FETCH_HEAD');
+  const det = fr().find((r) => r.name === 'stale');
+  ok(det.verdict === 'FRESH' && !det.flags.some((f) => f.startsWith('NOT-ON') || f === 'SINGLE-BRANCH'), 'fresh.mjs: a detached HEAD exactly on the remote head is FRESH (no false alarm)', JSON.stringify(det));
+  const ex = node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws')]).status;
+  ok(ex === 0, 'fresh.mjs exits 0 when everything is fresh');
   // 2. each fix turns exactly its own probe green
   for (const b of key.bugs) {
     const ws = workspace('fix-' + b.id, { fixes: [b.fix], init: false });
