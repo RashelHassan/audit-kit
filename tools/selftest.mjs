@@ -117,6 +117,27 @@ try {
   const st = path.join(gf, 'STATE.md'); fs.writeFileSync(st, fs.readFileSync(st, 'utf8').replace('fix-approved: none', 'fix-approved: FND-001'));
   const gv2 = node([path.join(kit, 'core/scripts/validate.mjs'), gateWs]);
   ok(!/fix-approved does not allow/.test(gv2.stdout), 'validate.mjs accepts it once the person approved that finding', gv2.stdout.slice(0, 300));
+  // manual repros and "only you can check": own workspace so the main audit stays untouched
+  const manWs = workspace('manual'); const mf = path.join(manWs, '.audit');
+  fs.writeFileSync(path.join(mf, 'findings.md'), [
+    '# Findings', '',
+    '### FND-001 | High bug, probe', '- status: confirmed', '- severity: high', '- where: a.mjs:1', '- preconditions: any user', '- evidence: a.mjs:1 shows it', '- repro: node .audit/probes/p.mjs', '',
+    '### FND-002 | High bug, manual only', '- status: confirmed', '- severity: high', '- where: b.mjs:1', '- preconditions: any user', '- evidence: a.mjs:1 shows it', '- repro: manual: sign up with the setting off, expect a refusal', '- needs-check: Firebase Auth sign-up setting in the console', '',
+    '### FND-003 | Low bug, manual line in repro.txt', '- status: confirmed', '- severity: low', '- where: c.mjs:1', '- evidence: a.mjs:1 shows it', '- repro: see repro.txt', '',
+    '### FND-004 | Depends on deployment', '- status: needs-validation', '- severity: medium', '- where: d.mjs:1', '- evidence: a.mjs:1 shows it', '- verdict-note: depends on a console setting', '',
+    '### FND-005 | Depends on deployment, with the check', '- status: needs-validation', '- severity: low', '- where: e.mjs:1', '- evidence: a.mjs:1 shows it', '- verdict-note: depends on config', '- needs-check: the deployed index list', ''].join('\n'));
+  fs.mkdirSync(path.join(mf, 'probes'), { recursive: true }); fs.writeFileSync(path.join(mf, 'probes', 'p.mjs'), 'process.exit(1)\n');
+  fs.writeFileSync(path.join(mf, 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node .audit/probes/p.mjs\nFND-003 | . | manual: open the screen on a phone and look\n');
+  const mv = node([path.join(kit, 'core/scripts/validate.mjs'), manWs]);
+  ok(mv.status === 0, 'validate.mjs accepts manual repros (own repro: field or a manual: line)', mv.stdout.split('\n').filter((l) => /ERROR/.test(l)).join('\n'));
+  ok(/FND-002: high but the repro is manual only/.test(mv.stdout) && !/FND-003: .*manual only/.test(mv.stdout), 'validate.mjs warns only for the high finding with a manual-only repro', mv.stdout.slice(0, 600));
+  ok(/confirmed: 3\s+executable repro: 1\s+manual-only: 2/.test(mv.stdout), 'validate.mjs prints the manual-only count', mv.stdout.slice(0, 400));
+  ok(/FND-004: needs-validation without "needs-check"/.test(mv.stdout) && !/FND-005: needs-validation without/.test(mv.stdout), 'validate.mjs warns when needs-validation lacks needs-check');
+  const ms = node([path.join(kit, 'core/scripts/sweep.mjs'), manWs]);
+  ok(ms.status === 0 && /FND-002 \| \*\*MANUAL\*\*/.test(ms.stdout) && /FND-003 \| \*\*MANUAL\*\*/.test(ms.stdout) && /FND-001 \| \*\*STILL RED\*\*/.test(ms.stdout), 'sweep lists manual repros as MANUAL (never run, never a failure) and still runs the probe', ms.stdout.slice(0, 700));
+  node([path.join(kit, 'core/scripts/report.mjs'), manWs]);
+  const mr = fs.readFileSync(path.join(mf, 'report.md'), 'utf8');
+  ok(/## Only you can check/.test(mr) && /FND-002 .*Firebase Auth sign-up setting/.test(mr) && /FND-005 .*deployed index list/.test(mr) && /FND-003 \(low\): open the screen on a phone/.test(mr), 'report.mjs lists needs-check items and manual repros under "Only you can check"', mr.slice(mr.indexOf('## Only')).slice(0, 700));
   const sw = node([path.join(kit, 'core/scripts/sweep.mjs'), base], { env: { ...process.env, AUDIT_ROOT: base } });
   ok(sw.status === 0 && (sw.stdout.match(/STILL RED/g) || []).length >= ids.length, 'sweep reports every confirmed bug as STILL RED (known open), no regression', sw.stdout.slice(0, 500));
   // re-audit: mark commits, change a file the audit refers to plus a new one, expect delta to say so

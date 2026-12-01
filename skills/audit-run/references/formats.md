@@ -116,7 +116,10 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 - workflow: WF-01
 - invariant: INV-001
 - evidence: what you read or ran, with file:line. Quote the exact lines.
-- repro: the exact command or steps that show it (also add a line to repro.txt)
+- repro: the exact command that shows it (also add a line to repro.txt). Write `manual: <steps>` only when it needs a live
+         service, a console or a person; see "repro.txt" below.
+- needs-check: the one fact only the owner can verify and where to look (a console setting, the deployed index list, a proxy
+         header, a product decision). Optional on any finding, expected on every `needs-validation` one.
 - root-cause: one or two sentences
 - fix: commit sha or one-line description
 - regression-test: path/to/test::test name
@@ -132,7 +135,10 @@ Rules `validate.mjs` enforces:
 - Nothing may be `fixed` (or logged in fixlog.md) while STATE.md says `fix-approved: none`, or lists other IDs.
   Audit-only is the default; the person must say yes to fixes.
 - `fixed` needs `fix`, `regression-test`, `blast-radius`.
-- `rejected` and `needs-validation` need `verdict-note`.
+- A `confirmed` or `fixed` finding needs a repro line: an executable command, or `manual: <steps>`. A `critical`/`high`
+  finding whose repro is manual only gets a warning, and the summary prints how many confirmed findings have an executable repro and how many are manual-only. For a logic bug, write a
+  probe (`scripts/probe-mockdb.mjs` is a mock Firestore-style db) instead of a manual repro; use `manual:` only when it truly needs a live service.
+- `rejected` and `needs-validation` need `verdict-note`. `needs-validation` also gets a warning without `needs-check`.
 - A ledger row marked `covered` must not reference a finding still `candidate`.
 
 ## repro.txt
@@ -146,6 +152,16 @@ INV-001 | repoB | node .audit/probes/inv-001.mjs
 ```
 
 `sweep.mjs` runs every line. A fixed finding whose command fails again is a REGRESSION.
+
+A line whose command starts with `manual:` is never run. It is listed as `MANUAL` (not a failure) with its steps, and the
+report puts it under "Only you can check":
+
+```
+FND-014 | repoA | manual: sign up with a new email while the project's sign-up setting is off; expect it to be refused
+```
+
+A finding whose own `repro:` field starts with `manual:` counts as its manual repro, so the steps are written once.
+A manual repro cannot catch a regression, so prefer a probe whenever the logic can run without the live service.
 
 ## fixlog.md
 

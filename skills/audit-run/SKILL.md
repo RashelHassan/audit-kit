@@ -90,6 +90,7 @@ If the skill named above is not installed, read its SKILL.md from the same `skil
    yourself. Without subagents, re-read the code from scratch and try to disprove it.
 6. **Be honest about limits.** If something needs a running system, real data, or the person's
    decision, mark it `needs-validation`, not `confirmed`.
+   Put the exact thing they must check in `needs-check`; the report turns these (and any `manual:` repros) into an "Only you can check" list.
 7. Run `node <skill>/scripts/validate.mjs <root>` before ending a session. Fix every error it prints.
 
 ## Step 5. Report (phase 6)

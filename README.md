@@ -75,8 +75,8 @@ After editing `core/` or any `SKILL.md`: `node tools/sync.mjs && node tools/chec
 | `scan.mjs` | Inventory per repo: stack, entry points, env var names, data stores, third parties, tests, hotspots |
 | `relations.mjs` | Candidate links between repos: HTTP routes vs callers, shared data names, env vars, copied/drifted files, hosts |
 | `impact.mjs` | Blast radius of a file/symbol/string across all repos, with a RE-CHECK LIST |
-| `validate.mjs` | Enforces the `.audit/` formats (evidence, repro, blast radius, vocabulary) |
-| `sweep.mjs` | Runs every reproduction; flags REGRESSION and VIOLATED |
+| `validate.mjs` | Enforces the `.audit/` formats (evidence, repro, blast radius, vocabulary); warns on manual-only high findings and on `needs-validation` without `needs-check` |
+| `sweep.mjs` | Runs every reproduction; flags REGRESSION and VIOLATED; lists `manual:` repros as MANUAL without running them |
 | `report.mjs` | Builds the report skeleton |
 | `ui-inventory.mjs` | Static UI scan: screens, tokens, palette report, type, shape, motion, i18n, a11y smells |
 | `contrast.mjs` | WCAG contrast for pairs or a CSS token file |

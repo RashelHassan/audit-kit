@@ -83,17 +83,30 @@ if (ledger) {
   });
 }
 
-// repro.txt
-const repro = read('repro.txt'); const reproIds = new Set();
+// repro.txt. A line is executable, or "manual: <steps>" (needs a live service/console; sweep lists it, never runs it).
+const repro = read('repro.txt'); const reproIds = new Set(); const reproKind = {};
 if (repro) repro.split('\n').forEach((l, i) => {
   if (!l.trim() || l.trim().startsWith('#')) return;
-  const p = l.split(' | '); if (p.length < 3) { err('repro.txt', i + 1, 'format is: ID | cwd | command'); return; }
+  const p = l.split(' | '); if (p.length < 3) { err('repro.txt', i + 1, 'format is: ID | cwd | command (or: ID | cwd | manual: steps)'); return; }
   const id = p[0].trim(); reproIds.add(id);
+  const manual = /^manual:/i.test(p.slice(2).join(' | ').trim());
+  reproKind[id] = reproKind[id] === 'run' || !manual ? 'run' : 'manual';
   if (!F.some((b) => b.id === id) && !inv.some((b) => b.id === id)) err('repro.txt', i + 1, `${id} is not in findings.md or invariants.md`);
 });
-for (const b of F) { const st = (b.f.status || '').split(/\s/)[0]; if ((st === 'confirmed' || st === 'fixed') && repro !== null && !reproIds.has(b.id)) err('repro.txt', 0, `${b.id} is ${st} but has no repro line`); }
-if (repro === null && F.some((b) => /confirmed|fixed/.test(b.f.status || ''))) err('repro.txt', 0, 'missing, but there are confirmed/fixed findings');
-
+// A finding's own "repro: manual: ..." field counts as its manual repro, so the steps are written once.
+const ownManual = (b) => /^manual:/i.test((b.f.repro || '').trim());
+let nConfirmed = 0, nRun = 0, nManual = 0;
+for (const b of F) {
+  const st = (b.f.status || '').split(/\s/)[0]; const sv = (b.f.severity || '').split(/\s/)[0].toLowerCase();
+  if (st !== 'confirmed' && st !== 'fixed') continue;
+  const kind = reproKind[b.id] || (ownManual(b) ? 'manual' : '');
+  if (st === 'confirmed') { nConfirmed++; if (kind === 'run') nRun++; else if (kind === 'manual') nManual++; }
+  if (!kind && repro !== null) err('repro.txt', 0, `${b.id} is ${st} but has no repro line (an executable command, or "manual: steps")`);
+  if (kind === 'manual' && st === 'confirmed' && (sv === 'critical' || sv === 'high')) warn('findings.md', `${b.id}: ${sv} but the repro is manual only. Write a probe if the logic can be run without a live service (mock db: see audit-hunt); otherwise say in "needs-check" what only the owner can verify.`);
+  if (st === 'fixed' && kind === 'manual') warn('findings.md', `${b.id}: fixed with a manual repro only, so the sweep cannot catch a regression`);
+}
+if (repro === null && F.some((b) => /confirmed|fixed/.test(b.f.status || '') && !ownManual(b))) err('repro.txt', 0, 'missing, but there are confirmed/fixed findings without a manual repro');
+for (const b of F) if ((b.f.status || '').startsWith('needs-validation') && !filled(b.f['needs-check'])) warn('findings.md', `${b.id}: needs-validation without "needs-check" (the exact thing only the owner can verify, and where to look)`);
 
 // UI findings (ui/findings.md): status open|fixed|wontfix|not-seen; severity critical|high|medium|low
 const uiText = (() => { try { return fs.readFileSync(path.join(dir, 'ui', 'findings.md'), 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } })();
@@ -110,6 +123,7 @@ for (const b of UX) {
 // summary
 console.log(`.audit check: ${dir}`);
 console.log(`findings: ${F.length} ${Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(' ')}   severity: ${Object.entries(sevCounts).map(([k, v]) => `${k}=${v}`).join(' ') || '-'}`);
+if (nConfirmed) console.log(`confirmed: ${nConfirmed}  executable repro: ${nRun}  manual-only: ${nManual}${nManual > nConfirmed / 2 ? '  (more than half are manual: prefer a probe)' : ''}`);
 console.log(`invariants: ${inv.length}  workflows: ${wf.length}  relations: ${rel.length}  repro lines: ${reproIds.size}`);
 console.log(`ui findings: ${UX.length} ${['open','fixed','wontfix','not-seen'].map((k) => `${k}=${UX.filter((b) => (b.f.status||'').startsWith(k)).length}`).join(' ')}`);
 console.log(`ledger coverage: ${total ? Math.round((covered / total) * 100) : 0}% (${covered}/${total} units covered)`);

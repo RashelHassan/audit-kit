@@ -50,10 +50,14 @@ scratch and try to **disprove** the claim. `references/verifier-prompt.md` is a 
    environment, with dummy data. Never use production data, real credentials, or real third-party
    side effects (emails, payments). Put the command in `repro` and a line in `repro.txt`
    (it must exit non-zero while the bug exists).
+   If the logic can run without a live service, write a probe (`scripts/probe-mockdb.mjs` mocks the
+   database). Use `repro: manual: <steps>` only when it truly needs a live service or console, and
+   never for a `high`/`critical` finding you could probe: validate warns, and a manual repro cannot catch a regression.
 5. Decide the verdict:
    - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity` and `preconditions` (who can trigger it, what must already be true: "any signed-in doctor", "needs admin", "only on a legacy account"). A bug nobody can reach is not high.
    - `needs-validation`: depends on something outside the code (live config, database state, a
      deployed rule). Write in `verdict-note` exactly what must be checked and where.
+     Also fill `needs-check`: the one fact only the owner can verify and where to look. The report lists these under "Only you can check".
    - `rejected`: something stops it, or it is intended behaviour. Write why in `verdict-note`.
      Keep rejected entries: they stop the same false alarm from being raised again.
 
