@@ -3,12 +3,17 @@
 // Born from a trial run that audited a stale clone (single-branch refspec, so `git fetch` never moved
 // origin/main) and reported bugs that were already fixed on the real main.
 //
-//   node fresh.mjs <root> [--branch main] [--offline] [--write] [--mark] [--json]
+//   node fresh.mjs <root> [--branch main] [--offline] [--write] [--mark] [--json] [--allow-ahead] [--allow-unverified] [--depth 2]
 //
 // For each repo under <root> it asks the REMOTE (git ls-remote, never the local tracking refs) which
 // commit the default branch is at, and compares it with the commit you have checked out.
-// Exit codes: 0 all fresh, 2 something is stale/behind/diverged/off-branch, 1 usage error.
-// --write records this report in <root>/.audit/fresh.md. --mark records each repo's commit in .audit/audited.json
+// Fails closed: READY only when every repo was POSITIVELY verified (verdict FRESH). Stale, behind, diverged, off-branch,
+// ahead, unreachable remote, no remote and not-a-git-repo all give NOT READY (exit 2). Two explicit opt-outs, both recorded:
+// --allow-ahead (a fix branch with unpushed commits is in scope) and --allow-unverified (no remote / offline / unreachable;
+// you vouch for the commit yourself). --mark never records a repo that was not verified unless an opt-out was given, and
+// then marks it verified:false.
+// Exit codes: 0 READY, 2 NOT READY, 1 usage error.
+// --write records this report in <root>/.audit/fresh.md. --mark records each ready repo's commit in .audit/audited.json
 // (do it when the report is final); delta.mjs uses it to re-audit only what changed afterwards.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,11 +22,13 @@ import { parseArgs, findRepos, git, ensureDir } from './lib/common.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args._[0]) {
-  console.log('Usage: node fresh.mjs <root> [--branch main] [--offline] [--write] [--mark] [--json]\nChecks every repo under <root> against its REAL remote head (git ls-remote) and flags stale, shallow, single-branch, detached or off-branch checkouts.');
+  console.log('Usage: node fresh.mjs <root> [--branch main] [--offline] [--write] [--mark] [--json] [--allow-ahead] [--allow-unverified] [--depth N]\nFails closed: only a positively verified repo counts as READY. Checks every repo under <root> against its REAL remote head (git ls-remote) and flags stale, shallow, single-branch, detached or off-branch checkouts.');
   process.exit(args.help ? 0 : 1);
 }
 const root = path.resolve(args._[0]);
 const want = typeof args.branch === 'string' ? args.branch : '';
+const allowAhead = !!args['allow-ahead'], allowUnverified = !!args['allow-unverified'];
+const depth = Number(args.depth) > 0 ? Number(args.depth) : 2;
 
 /** Inspect one repo; returns plain data (use --json to get it from the command line). */
 function inspect(repo, { offline = false, branch = '' } = {}) {
@@ -86,9 +93,11 @@ const FIX = {
 };
 
 {
-  const repos = findRepos(root);
+  const repos = findRepos(root, depth);
+  const skipped = deeperRepos(root, depth, repos);
   const results = repos.map((r) => inspect(r, { offline: !!args.offline, branch: want }));
-  if (args.json) { console.log(JSON.stringify(results, null, 2)); process.exit(results.some(bad) ? 2 : 0); }
+  for (const r of results) r.ready = !bad(r);
+  if (args.json) { console.log(JSON.stringify(results, null, 2)); process.exit(results.some(bad) || !results.length ? 2 : 0); }
 
   const lines = ['# Freshness check', `- checked: ${new Date().toISOString().slice(0, 10)}`, `- asked the remote with git ls-remote (not the local tracking refs)`, ''];
   lines.push('| repo | branch | local head | remote head | verdict | flags |', '|---|---|---|---|---|---|');
@@ -105,22 +114,54 @@ const FIX = {
     if (r.flags.some((f) => f.startsWith('DIRTY'))) todo.push(`- ${r.name}: uncommitted changes in the checkout; the audit covers them, so say so in the report or stash them.`);
   }
   if (todo.length) lines.push('## Do before auditing', ...todo, '');
+  if (skipped.length) lines.push(`- NOT SCANNED: ${skipped.length} git repo(s) deeper than --depth ${depth}: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ', ...' : ''}. Re-run with --depth ${depth + 2} or audit them separately; they are not covered by this check.`, '');
   const bads = results.filter(bad);
-  lines.push(bads.length ? `**NOT READY**: ${bads.map((r) => r.name).join(', ')} must be brought up to date before the audit (see above).` : '**READY**: every checked repo matches its remote head.');
+  const caveats = results.filter((r) => !bad(r) && r.verdict !== 'FRESH');
+  if (!results.length) lines.push(`**NOT READY**: no git repository found under ${root} (depth ${depth}). Nothing was verified.`);
+  else if (bads.length) lines.push(`**NOT READY**: ${bads.map((r) => `${r.name} (${r.verdict})`).join(', ')} ${bads.some((r) => ['UNCHECKED', 'NO-REMOTE', 'NO-GIT'].includes(r.verdict)) ? 'could not be verified or must be brought up to date' : 'must be brought up to date'} before the audit (see above).`);
+  else if (caveats.length) lines.push(`**READY WITH CAVEATS**: ${caveats.map((r) => `${r.name} (${r.verdict}, accepted by --allow-${r.verdict === 'AHEAD' ? 'ahead' : 'unverified'})`).join(', ')}. Say so in the report.`);
+  else lines.push('**READY**: every repo was verified against its remote head.');
   const out = lines.join('\n');
   console.log(out);
   if (args.mark) {
     const dir = ensureDir(path.join(root, '.audit'));
-    const rec = {}; for (const r of results) if (r.head) rec[r.name] = { sha: r.head, branch: r.branch, remote: r.origin || '', date: new Date().toISOString().slice(0, 10) };
-    fs.writeFileSync(path.join(dir, 'audited.json'), JSON.stringify(rec, null, 2) + '\n');
-    console.log(`\nmarked as audited: ${Object.entries(rec).map(([n, v]) => `${n}@${v.sha.slice(0, 7)}`).join(', ')} (.audit/audited.json; delta.mjs diffs against it next time)`);
+    const rec = {}; for (const r of results) if (r.head && !bad(r)) rec[r.name] = { sha: r.head, branch: r.branch, remote: r.origin || '', verified: r.verdict === 'FRESH', verdict: r.verdict, date: new Date().toISOString().slice(0, 10) };
+    const notMarked = results.filter((r) => bad(r) || !r.head).map((r) => r.name);
+    if (notMarked.length) console.log(`\nnot marked (not verified): ${notMarked.join(', ')}`);
+    if (Object.keys(rec).length) {
+      let old = {}; try { old = JSON.parse(fs.readFileSync(path.join(dir, 'audited.json'), 'utf8')); } catch { /* first mark */ }
+      fs.writeFileSync(path.join(dir, 'audited.json'), JSON.stringify({ ...old, ...rec }, null, 2) + '\n'); // never wipe an earlier mark of a repo that was not re-verified now
+      console.log(`\nmarked as audited: ${Object.entries(rec).map(([n, v]) => `${n}@${v.sha.slice(0, 7)}${v.verified ? '' : ' (NOT verified)'}`).join(', ')} (.audit/audited.json; delta.mjs diffs against it next time)`);
+    } else console.log('\nnothing marked: no repo was verified, so .audit/audited.json was left as it was');
   }
   if (args.write) {
     const dir = ensureDir(path.join(root, '.audit'));
     fs.writeFileSync(path.join(dir, 'fresh.md'), out + '\n');
     console.log(`\nwritten: ${path.join(dir, 'fresh.md')}`);
   }
-  process.exit(bads.length ? 2 : 0);
+  process.exit(bads.length || !results.length ? 2 : 0);
 }
 
-function bad(r) { return ['STALE', 'BEHIND', 'DIVERGED', 'NO-BRANCH', 'FRESH-OTHER-BRANCH'].includes(r.verdict); }
+/** Fail closed: anything that is not a positive FRESH is a problem, unless the person opted out for that exact reason. */
+function bad(r) {
+  if (r.verdict === 'FRESH') return false;
+  if (r.verdict === 'AHEAD') return !allowAhead;
+  if (['UNCHECKED', 'NO-REMOTE', 'NO-GIT'].includes(r.verdict)) return !allowUnverified;
+  return true;
+}
+
+/** Git repos deeper than the scan depth: reported so a nested repo is never silently skipped. */
+function deeperRepos(root, depth, found) {
+  const have = new Set(found.map((f) => path.resolve(f))); const out = [];
+  const walk = (dir, level) => {
+    if (level > depth + 3) return;
+    let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (!e.isDirectory() || ['node_modules', '.git', '.audit', 'dist', 'build', '.next', 'vendor'].includes(e.name)) continue;
+      const full = path.join(dir, e.name);
+      if (fs.existsSync(path.join(full, '.git'))) { if (!have.has(path.resolve(full)) && level >= depth) out.push(path.relative(root, full) || e.name); continue; }
+      walk(full, level + 1);
+    }
+  };
+  walk(root, 0); return out;
+}

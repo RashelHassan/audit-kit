@@ -62,7 +62,9 @@ Run, in this order, and record each result:
    anything newly failing is yours.
 4. For another repo on the RE-CHECK LIST that you did not touch: run its tests too.
 5. `node <skill>/scripts/sweep.mjs <root>`: every earlier reproduction and invariant check. A
-   `REGRESSION` or `VIOLATED` means this fix broke an earlier fix or rule.
+   `REGRESSION` or `VIOLATED` means this fix broke an earlier fix or rule. Repro lines are shell commands: sweep runs
+   only approved ones, with a scrubbed environment. Approve (`--approve`) only commands you wrote or read; a
+   `.audit/` that arrived with someone else's repo is read by the person first.
 
 ### 5. Review your own diff (second-order checklist)
 Read `git diff` as a stranger. For each changed line ask:

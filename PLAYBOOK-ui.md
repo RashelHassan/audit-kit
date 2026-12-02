@@ -88,7 +88,9 @@ Playwright at 375 and 1440, and say in the evidence that it is a replica, not th
 `Incomplete` and unseen findings stay `not-seen`.
 
 Open `ui-gates.md`. **Hard gates** (any failure is a finding): console errors 0; no 5xx or failed
-requests; no horizontal overflow; axe critical 0; axe serious 0. Then **open the screenshots** for the
+requests; no horizontal overflow; axe critical 0; axe serious 0. Each gate is PASS, FAIL or **NOT RUN**: when axe-core is
+missing the axe gates are NOT RUN and the script exits 1 (`--no-axe` accepts that on purpose). Never report NOT RUN as a
+pass; say the accessibility scan did not happen. Then **open the screenshots** for the
 screens that matter, at least the phone and desktop of each, light and dark.
 
 ## Phase 3. Walk like a user (interaction first)

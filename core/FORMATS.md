@@ -111,7 +111,7 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 - severity: high           # critical | high | medium | low | info   (required once confirmed)
 - repo: repoB
 - class: quota             # one bug class from the hunt checklist
-- where: api/quota.ts:140
+- where: api/quota.ts:140     # path:line of the code; validate.mjs checks the file and line exist (an error once confirmed)
 - preconditions: who can trigger it and what must already be true (e.g. any signed-in doctor; needs 2 of 5 milestones done)
 - workflow: WF-01
 - invariant: INV-001
@@ -152,6 +152,12 @@ INV-001 | repoB | node .audit/probes/inv-001.mjs
 ```
 
 `sweep.mjs` runs every line. A fixed finding whose command fails again is a REGRESSION.
+
+A repro line is a shell command, so it is treated as untrusted: sweep runs it only after approval (`--approve`,
+recorded per command in `repro.approved.json`; a changed command needs approval again), with a scrubbed environment
+(PATH, HOME, locale, `AUDIT_*` and names given with `--env`; `--inherit-env` passes everything). A command that
+arrived with a repo you did not write must be read by the person before `--approve`. validate.mjs also checks that
+a probe file named in a command exists.
 
 A line whose command starts with `manual:` is never run. It is listed as `MANUAL` (not a failure) with its steps, and the
 report puts it under "Only you can check":

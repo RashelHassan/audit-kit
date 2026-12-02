@@ -62,7 +62,10 @@ node core/scripts/init.mjs <root> --profile standard
 `init.mjs` also runs `fresh.mjs`, which asks each repo's REAL remote (`git ls-remote`) for its head and
 compares it with what you have checked out. If it says **NOT READY**, update the checkout as it tells you
 (never trust the local `origin/main`; single-branch clones never move it), re-run `fresh.mjs <root> --write`,
-and audit only when it says READY. Audit the remote's default branch unless the person names another; if
+and audit only when it says READY. It fails closed: a repo that could not be checked (offline, no remote, not a git
+repo) or is ahead of the remote is NOT READY too. `--allow-unverified` / `--allow-ahead` are explicit opt-outs that you
+may use only when the person says so, and the report must name the repo. A nested repo deeper than the scan depth is
+listed as NOT SCANNED (`--depth N` widens it). Audit the remote's default branch unless the person names another; if
 several branches exist and it is unclear which is canonical, ask. Record the audited commits in your report.
 
 Then run **audit-map** (phases 0 to 3). Do not skip it, even if you think you know the system.
@@ -106,8 +109,8 @@ If the skill named above is not installed, read its SKILL.md from the same `skil
 ## Step 5. Report (phase 6)
 
 ```
-node core/scripts/sweep.mjs <root>
-node core/scripts/validate.mjs <root>
+node core/scripts/sweep.mjs <root>      # first run: commands are listed as NEEDS APPROVAL; read them (--dry), then --approve
+node core/scripts/validate.mjs <root>   # also checks that every cited file:line exists
 node core/scripts/report.mjs <root>
 node core/scripts/fresh.mjs <root> --write --mark   # records the audited commits for the next re-audit
 ```
@@ -389,7 +392,9 @@ Run, in this order, and record each result:
    anything newly failing is yours.
 4. For another repo on the RE-CHECK LIST that you did not touch: run its tests too.
 5. `node core/scripts/sweep.mjs <root>`: every earlier reproduction and invariant check. A
-   `REGRESSION` or `VIOLATED` means this fix broke an earlier fix or rule.
+   `REGRESSION` or `VIOLATED` means this fix broke an earlier fix or rule. Repro lines are shell commands: sweep runs
+   only approved ones, with a scrubbed environment. Approve (`--approve`) only commands you wrote or read; a
+   `.audit/` that arrived with someone else's repo is read by the person first.
 
 ### 5. Review your own diff (second-order checklist)
 Read `git diff` as a stranger. For each changed line ask:
@@ -549,7 +554,7 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 - severity: high           # critical | high | medium | low | info   (required once confirmed)
 - repo: repoB
 - class: quota             # one bug class from the hunt checklist
-- where: api/quota.ts:140
+- where: api/quota.ts:140     # path:line of the code; validate.mjs checks the file and line exist (an error once confirmed)
 - preconditions: who can trigger it and what must already be true (e.g. any signed-in doctor; needs 2 of 5 milestones done)
 - workflow: WF-01
 - invariant: INV-001
@@ -590,6 +595,12 @@ INV-001 | repoB | node .audit/probes/inv-001.mjs
 ```
 
 `sweep.mjs` runs every line. A fixed finding whose command fails again is a REGRESSION.
+
+A repro line is a shell command, so it is treated as untrusted: sweep runs it only after approval (`--approve`,
+recorded per command in `repro.approved.json`; a changed command needs approval again), with a scrubbed environment
+(PATH, HOME, locale, `AUDIT_*` and names given with `--env`; `--inherit-env` passes everything). A command that
+arrived with a repo you did not write must be read by the person before `--approve`. validate.mjs also checks that
+a probe file named in a command exists.
 
 A line whose command starts with `manual:` is never run. It is listed as `MANUAL` (not a failure) with its steps, and the
 report puts it under "Only you can check":

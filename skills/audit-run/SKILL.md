@@ -52,7 +52,10 @@ node <skill>/scripts/init.mjs <root> --profile standard
 `init.mjs` also runs `fresh.mjs`, which asks each repo's REAL remote (`git ls-remote`) for its head and
 compares it with what you have checked out. If it says **NOT READY**, update the checkout as it tells you
 (never trust the local `origin/main`; single-branch clones never move it), re-run `fresh.mjs <root> --write`,
-and audit only when it says READY. Audit the remote's default branch unless the person names another; if
+and audit only when it says READY. It fails closed: a repo that could not be checked (offline, no remote, not a git
+repo) or is ahead of the remote is NOT READY too. `--allow-unverified` / `--allow-ahead` are explicit opt-outs that you
+may use only when the person says so, and the report must name the repo. A nested repo deeper than the scan depth is
+listed as NOT SCANNED (`--depth N` widens it). Audit the remote's default branch unless the person names another; if
 several branches exist and it is unclear which is canonical, ask. Record the audited commits in your report.
 
 Then run **audit-map** (phases 0 to 3). Do not skip it, even if you think you know the system.
@@ -96,8 +99,8 @@ If the skill named above is not installed, read its SKILL.md from the same `skil
 ## Step 5. Report (phase 6)
 
 ```
-node <skill>/scripts/sweep.mjs <root>
-node <skill>/scripts/validate.mjs <root>
+node <skill>/scripts/sweep.mjs <root>      # first run: commands are listed as NEEDS APPROVAL; read them (--dry), then --approve
+node <skill>/scripts/validate.mjs <root>   # also checks that every cited file:line exists
 node <skill>/scripts/report.mjs <root>
 node <skill>/scripts/fresh.mjs <root> --write --mark   # records the audited commits for the next re-audit
 ```

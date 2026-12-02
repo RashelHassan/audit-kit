@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const kit = path.dirname(fileURLToPath(import.meta.url));
@@ -45,14 +46,26 @@ else {
   const seen = new Set(); targets = targets.filter((t) => (seen.has(t.dir) ? false : seen.add(t.dir)));
 }
 
+// Never destroy local edits: an existing skill folder that differs from the one being installed is moved to a backup
+// folder (next to the skills folder, so a harness does not load it as a skill) before it is replaced or removed.
+const treeHash = (d) => { const h = crypto.createHash('sha1'); const walk = (x, rel) => { for (const e of fs.readdirSync(x, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const f = path.join(x, e.name); if (e.isDirectory()) walk(f, rel + e.name + '/'); else h.update(rel + e.name + '\0').update(fs.readFileSync(f)); } }; walk(d, ''); return h.digest('hex'); };
+const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+function backupIfModified(to, from, tdir, name) {
+  let st; try { st = fs.lstatSync(to); } catch { return ''; }
+  if (st.isSymbolicLink() || !st.isDirectory()) return '';
+  try { if (treeHash(to) === treeHash(from)) return ''; } catch { /* unreadable: back up to be safe */ }
+  const dest = path.join(path.dirname(tdir), '.audit-kit-backup', stamp, name);
+  fs.mkdirSync(path.dirname(dest), { recursive: true }); copyDir(to, dest); return dest;
+}
 function copyDir(from, to) { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { const a = path.join(from, e.name), b = path.join(to, e.name); if (e.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b); } }
 for (const t of targets) {
   console.log(`\n${t.label}: ${t.dir}`);
   for (const s of skills) {
     const from = path.join(kit, 'skills', s); const to = path.join(t.dir, s);
-    if (args.uninstall) { if (fs.existsSync(to)) { if (!args.dry) fs.rmSync(to, { recursive: true, force: true }); console.log(`  removed ${s}`); } continue; }
-    if (args.dry) { console.log(`  [dry] ${args.link ? 'link' : 'copy'} ${s}`); continue; }
-    fs.mkdirSync(t.dir, { recursive: true }); fs.rmSync(to, { recursive: true, force: true });
+    if (args.uninstall) { if (fs.existsSync(to)) { let bk = ''; if (!args.dry) { bk = backupIfModified(to, from, t.dir, s); fs.rmSync(to, { recursive: true, force: true }); } console.log(`  removed ${s}${bk ? `  (local changes saved to ${bk})` : ''}`); } continue; }
+    if (args.dry) { let note = ''; try { if (fs.existsSync(to) && !fs.lstatSync(to).isSymbolicLink() && treeHash(to) !== treeHash(from)) note = '  (existing copy has local changes: it would be backed up first)'; } catch { /* ignore */ } console.log(`  [dry] ${args.link ? 'link' : 'copy'} ${s}${note}`); continue; }
+    fs.mkdirSync(t.dir, { recursive: true }); const bk = backupIfModified(to, from, t.dir, s); fs.rmSync(to, { recursive: true, force: true });
+    if (bk) console.log(`  !! ${s} had local changes; the old copy was saved to ${bk}`);
     let mode = 'copied';
     if (args.link) { try { fs.symlinkSync(from, to, 'dir'); mode = 'linked'; } catch { copyDir(from, to); mode = 'copied (link not allowed here)'; } } else copyDir(from, to);
     console.log(`  ${mode} ${s}`);

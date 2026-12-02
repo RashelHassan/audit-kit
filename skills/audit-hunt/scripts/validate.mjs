@@ -2,16 +2,46 @@
 // validate.mjs - checks the .audit/ files against the rules in FORMATS.md. Exit 1 on any error.
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseArgs } from './lib/common.mjs';
+import { spawnSync } from 'node:child_process';
+import { parseArgs, findRepos } from './lib/common.mjs';
 
 const args = parseArgs(process.argv.slice(2));
-if (args.help) { console.log('Usage: node validate.mjs [<root>] [--audit dir]\nValidates <root>/.audit (default root: cwd). Exit 1 if there are errors.'); process.exit(0); }
+if (args.help) { console.log('Usage: node validate.mjs [<root>] [--audit dir] [--no-refs]\nAlso checks that every cited path:line exists in the checked-out code (--no-refs skips that when the code is not checked out).\nValidates <root>/.audit (default root: cwd). Exit 1 if there are errors.'); process.exit(0); }
 const root = path.resolve(args._[0] || '.');
 const dir = path.resolve(args.audit || path.join(root, '.audit'));
 const errors = []; const warns = [];
 const err = (f, line, msg) => errors.push(`ERROR ${f}${line ? ':' + line : ''}  ${msg}`);
 const warn = (f, msg) => warns.push(`warn  ${f}  ${msg}`);
 const read = (n) => { try { return fs.readFileSync(path.join(dir, n), 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
+
+// Cited evidence must exist: a path:line in a finding is checked against the checked-out code (the root, or any repo under it).
+const repoRoots = (() => { try { return [root, ...findRepos(root, 3)]; } catch { return [root]; } })();
+const lineCache = new Map();
+const resolveFile = (rel, base = null) => { for (const b of [...(base ? [base] : []), ...repoRoots]) { const f = path.resolve(b, rel); if (fs.existsSync(f) && fs.statSync(f).isFile()) return f; } return null; };
+// A bare file name ("_quotaStore.ts:486") is accepted when exactly one tracked file has that name; zero or several is reported.
+let nameIndex = null;
+const byName = (name) => {
+  if (!nameIndex) { nameIndex = new Map(); for (const r of repoRoots) { let out = ''; try { out = spawnSync('git', ['ls-files'], { cwd: r, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || ''; } catch { /* not a repo */ } for (const f of out.split('\n').filter(Boolean)) { const n = path.basename(f); if (!nameIndex.has(n)) nameIndex.set(n, []); nameIndex.get(n).push(path.resolve(r, f)); } } }
+  return nameIndex.get(name) || [];
+};
+const lineCount = (f) => { if (!lineCache.has(f)) { try { lineCache.set(f, fs.readFileSync(f, 'utf8').split('\n').length); } catch { lineCache.set(f, 0); } } return lineCache.get(f); };
+const REF_RE = /(?<![\w./:@-])((?:[\w@.-]+\/)*[\w@-][\w@.-]*\.(?:tsx?|jsx?|mjs|cjs|json|rules|css|html|ya?ml|py|sh|md))(?::(\d+)(?:-(\d+))?)?/g;
+/** Returns problems for every file reference in `text`. Prose words that merely look like files (e.g. "e.g.") are ignored unless they have a line number. */
+function checkRefs(text) {
+  const bad = []; if (!text) return bad;
+  for (const m of text.matchAll(REF_RE)) {
+    const [, rel, a, b] = m; let f = resolveFile(rel); let pool = null;
+    if (!f) { // a bare name or a path missing its prefix ("types/quota.ts"): match tracked files by suffix; several matches are fine when the line fits one of them
+      const hits = byName(path.basename(rel)).filter((h) => h.split(path.sep).join('/').endsWith('/' + rel));
+      if (hits.length === 1) f = hits[0]; else if (hits.length > 1) pool = hits;
+    }
+    if (pool) { const hi = Math.max(Number(a || 0), Number(b || 0)); if (hi && hi > Math.max(...pool.map(lineCount))) bad.push(`${rel}:${a}${b ? '-' + b : ''} is beyond the end of every file with that name`); continue; }
+    if (!f) { if (a || /[\/]/.test(rel)) bad.push(`${rel}${a ? ':' + a : ''} does not exist under ${path.basename(root)}`); continue; }
+    const hi = Math.max(Number(a || 0), Number(b || 0)); const n = lineCount(f);
+    if (hi && hi > n) bad.push(`${rel}:${a}${b ? '-' + b : ''} is beyond the end of the file (${n} lines)`);
+  }
+  return bad;
+}
 
 /** Parse "### ID | title" blocks with "- key: value" lines (values may continue on indented lines). */
 function blocks(text, prefix) {
@@ -58,6 +88,10 @@ for (const b of F) {
   if (st === 'confirmed' && (sv === 'critical' || sv === 'high') && !filled(b.f.preconditions)) warn('findings.md', `${b.id}: ${sv} without "preconditions" (who can trigger it, what must be true)`);
   if (st === 'rejected' || st === 'needs-validation') need(['verdict-note']);
   if (st === 'candidate' && !filled(b.f.where)) warn('findings.md', `${b.id}: candidate without "where"`);
+  if (st !== 'rejected' && !args['no-refs']) { // evidence has to point at real code: where = error when the finding is confirmed/fixed, evidence = warning
+    for (const msg of checkRefs(b.f.where)) (st === 'confirmed' || st === 'fixed' ? err('findings.md', b.line, `${b.id}: where: ${msg}`) : warn('findings.md', `${b.id}: where: ${msg}`));
+    for (const msg of checkRefs(b.f.evidence)) warn('findings.md', `${b.id}: evidence: ${msg}`);
+  }
 }
 if (!ftext && !uiOnly) warn('findings.md', 'not created yet');
 
@@ -90,6 +124,7 @@ if (repro) repro.split('\n').forEach((l, i) => {
   const p = l.split(' | '); if (p.length < 3) { err('repro.txt', i + 1, 'format is: ID | cwd | command (or: ID | cwd | manual: steps)'); return; }
   const id = p[0].trim(); reproIds.add(id);
   const manual = /^manual:/i.test(p.slice(2).join(' | ').trim());
+  if (!manual && !args['no-refs']) { const cwdDir = path.resolve(root, p[1].trim()); for (const t of p.slice(2).join(' | ').split(/\s+/)) if (/\.(mjs|cjs|js|ts|sh|py)$/.test(t) && !/[<>*$]/.test(t) && !t.startsWith('-') && !resolveFile(t, cwdDir) && !fs.existsSync(path.resolve(cwdDir, t))) err('repro.txt', i + 1, `${id}: the command refers to ${t}, which does not exist (cwd ${p[1].trim()})`); }
   reproKind[id] = reproKind[id] === 'run' || !manual ? 'run' : 'manual';
   if (!F.some((b) => b.id === id) && !inv.some((b) => b.id === id)) err('repro.txt', i + 1, `${id} is not in findings.md or invariants.md`);
 });

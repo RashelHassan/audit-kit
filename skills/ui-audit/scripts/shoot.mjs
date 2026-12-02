@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, writeOut, ensureDir, posix } from './lib/common.mjs';
+import { evaluateGates, gateExitCode, renderGates } from './lib/gates.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args.base) {
@@ -115,15 +116,8 @@ async function run() {
 
   // gates
   const ok = results.filter((r) => !r.error);
-  const gate = (name, test) => { const bad = ok.filter(test).map((r) => r.label); return { name, pass: !bad.length && !results.some((r) => r.error), bad }; };
-  const gates = [
-    gate('console errors = 0', (r) => r.consoleErrors.length || r.pageErrors.length),
-    gate('no HTTP 5xx / failed requests', (r) => r.httpErrors.some((h) => h.startsWith('5')) || r.failedRequests.length),
-    gate('no horizontal overflow', (r) => r.overflow),
-    gate('axe critical = 0', (r) => (r.axe || []).some((v) => v.impact === 'critical')),
-    gate('axe serious = 0', (r) => (r.axe || []).some((v) => v.impact === 'serious')),
-  ];
-  let md = `# UI gates (${new Date().toISOString().slice(0, 16)})\n\nBase: ${base}. Open every screenshot in the table before judging the design. axe: ${axeSrc ? 'on' : 'NOT RUN (axe-core not installed: npm i -D axe-core)'}.\n\n## Hard gates\n\n${gates.map((g) => `- ${g.pass ? 'PASS' : 'FAIL'}  ${g.name}${g.bad.length ? '  <- ' + g.bad.slice(0, 6).join('; ') : ''}`).join('\n')}\n\n## Matrix\n\n| view | console err | failed/4xx+ | overflow | small taps | no-focus stops | axe c/s/o | LCP ms | CLS | screenshot |\n|---|---|---|---|---|---|---|---|---|---|\n`;
+  const gates = evaluateGates(results, { axeSkippedByUser: !!args['no-axe'] });
+  let md = `# UI gates (${new Date().toISOString().slice(0, 16)})\n\nBase: ${base}. Open every screenshot in the table before judging the design. axe: ${axeSrc ? 'on' : 'NOT RUN (axe-core not installed: npm i -D axe-core)'}.\n\n## Hard gates\n\n${renderGates(gates)}\n\n## Matrix\n\n| view | console err | failed/4xx+ | overflow | small taps | no-focus stops | axe c/s/o | LCP ms | CLS | screenshot |\n|---|---|---|---|---|---|---|---|---|---|\n`;
   for (const r of results) {
     if (r.error) { md += `| ${r.label} | ERROR: ${r.error} |||||||||\n`; continue; }
     const a = r.axe ? ['critical', 'serious'].map((k) => r.axe.filter((v) => v.impact === k).length).concat(r.axe.length).join('/') : 'n/a';
@@ -136,6 +130,6 @@ async function run() {
   }
   writeOut(out, 'ui-gates.json', JSON.stringify({ base, gates, results }, null, 2)); writeOut(out, 'ui-gates.md', md);
   console.log(md);
-  process.exit(gates.every((g) => g.pass) ? 0 : 1);
+  process.exit(gateExitCode(gates));
 }
 run();

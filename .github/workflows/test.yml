@@ -1,0 +1,27 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: git config --global user.email ci@example.invalid && git config --global user.name ci
+      - run: node tools/sync.mjs
+      - name: Distributed copies are in sync with core/
+        run: git diff --exit-code
+      - run: node tools/check.mjs
+      - run: node tools/build-playbook.mjs
+      - name: Playbooks are up to date
+        run: git diff --exit-code
+      - run: node tools/selftest.mjs

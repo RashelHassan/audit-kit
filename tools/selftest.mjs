@@ -77,6 +77,48 @@ try {
   ok(det.verdict === 'FRESH' && !det.flags.some((f) => f.startsWith('NOT-ON') || f === 'SINGLE-BRANCH'), 'fresh.mjs: a detached HEAD exactly on the remote head is FRESH (no false alarm)', JSON.stringify(det));
   const ex = node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws')]).status;
   ok(ex === 0, 'fresh.mjs exits 0 when everything is fresh');
+  // UI hard gates: a check that did not run is NOT RUN, never PASS
+  const { evaluateGates, gateExitCode } = await import(path.join(kit, 'core/ui-scripts/lib/gates.mjs'));
+  const view = (axe, extra = {}) => ({ label: 'home @375', consoleErrors: [], pageErrors: [], httpErrors: [], failedRequests: [], overflow: false, axe, ...extra });
+  const g1 = evaluateGates([view(null)]);
+  ok(g1.filter((g) => g.name.startsWith('axe')).every((g) => g.state === 'NOT RUN') && gateExitCode(g1) === 1, 'gates: axe not run is NOT RUN and the exit code is 1 (was a silent PASS)');
+  const g2 = evaluateGates([view(null)], { axeSkippedByUser: true });
+  ok(g2.filter((g) => g.name.startsWith('axe')).every((g) => g.state === 'NOT RUN' && !g.required) && gateExitCode(g2) === 0, 'gates: --no-axe is shown as NOT RUN but accepted (exit 0)');
+  ok(gateExitCode(evaluateGates([view([])])) === 0 && evaluateGates([view([])]).every((g) => g.state === 'PASS'), 'gates: axe ran with zero violations is PASS');
+  const g3 = evaluateGates([view([{ impact: 'serious', id: 'color-contrast' }])]);
+  ok(g3.find((g) => g.name === 'axe serious = 0').state === 'FAIL' && g3.find((g) => g.name === 'axe critical = 0').state === 'PASS' && gateExitCode(g3) === 1, 'gates: an axe serious violation fails the serious gate only');
+  ok(evaluateGates([view([]), { label: 'x @375', error: 'timeout' }]).find((g) => g.name === 'no horizontal overflow').state === 'FAIL', 'gates: a view that did not load cannot let a gate pass')
+  // installer never destroys local edits; benchmark copies are blind
+  const inst = path.join(tmp, 'inst', 'skills'); const ins = (extra = []) => node([path.join(kit, 'install.mjs'), '--target', inst, ...extra]);
+  ins(); fs.appendFileSync(path.join(inst, 'audit-run', 'SKILL.md'), '\n# my local edit\n');
+  const ins2 = ins();
+  const bk = path.join(tmp, 'inst', '.audit-kit-backup');
+  ok(/had local changes/.test(ins2.stdout) && fs.existsSync(bk) && fs.readdirSync(bk).some((d) => /my local edit/.test(fs.readFileSync(path.join(bk, d, 'audit-run', 'SKILL.md'), 'utf8'))), 'install.mjs backs up a locally edited skill before replacing it', ins2.stdout.slice(0, 300));
+  ok(!/had local changes/.test(ins().stdout), 'install.mjs: re-installing an unchanged skill makes no backup');
+  const bp = node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(tmp, 'blind'), '--runs', '2']);
+  ok(bp.status === 0 && fs.existsSync(path.join(tmp, 'blind', 'run-2', 'clinic-api')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'answer-key.json')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'probes')) && !/seeded|bug-key/i.test(fs.readFileSync(path.join(tmp, 'blind', 'run-1', 'PROMPT.txt'), 'utf8')), 'bench-prepare.mjs makes blind copies (no answer key, no probes, neutral prompt)', bp.stderr);
+  ok(node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(kit, 'bench', 'tmp-out')]).status === 1, 'bench-prepare.mjs refuses to write inside the kit repo');
+  // fail closed: anything not positively verified is NOT READY, unless the person opts out for that exact reason
+  const fz = (extra) => node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws'), ...extra]);
+  const off = fz(['--offline']);
+  ok(off.status === 2 && /NOT READY/.test(off.stdout) && /UNCHECKED/.test(off.stdout) && !/\*\*READY\*\*/.test(off.stdout), 'fresh.mjs --offline (nothing verified) is NOT READY, never READY', off.stdout.slice(-300));
+  const offOk = fz(['--offline', '--allow-unverified']);
+  ok(offOk.status === 0 && /READY WITH CAVEATS/.test(offOk.stdout), '--allow-unverified is an explicit, labelled opt-out');
+  fs.rmSync(path.join(fx, 'ws', '.audit'), { recursive: true, force: true });
+  fz(['--offline', '--mark']);
+  ok(!fs.existsSync(path.join(fx, 'ws', '.audit', 'audited.json')), 'fresh.mjs --mark records nothing for repos that were not verified');
+  fz(['--offline', '--allow-unverified', '--mark']);
+  const marked = JSON.parse(fs.readFileSync(path.join(fx, 'ws', '.audit', 'audited.json'), 'utf8'));
+  ok(marked.stale && marked.stale.verified === false, '--mark with an opt-out records the repo as verified:false');
+  fs.rmSync(path.join(fx, 'ws', '.audit'), { recursive: true, force: true });
+  git(path.join(fx, 'ws', 'stale'), 'checkout', '-q', '-B', 'main', 'FETCH_HEAD'); fs.writeFileSync(path.join(fx, 'ws', 'stale', 'local'), 'x'); git(path.join(fx, 'ws', 'stale'), 'add', '-A'); git(path.join(fx, 'ws', 'stale'), 'commit', '-qm', 'local only');
+  ok(fz([]).status === 2 && fz(['--allow-ahead']).status === 0 && /AHEAD/.test(fz(['--allow-ahead']).stdout), 'an AHEAD checkout is NOT READY unless --allow-ahead is given');
+  fs.mkdirSync(path.join(fx, 'ws2', 'norem'), { recursive: true }); git(path.join(fx, 'ws2', 'norem'), 'init', '-q'); fs.writeFileSync(path.join(fx, 'ws2', 'norem', 'f'), 'x'); git(path.join(fx, 'ws2', 'norem'), 'add', '-A'); git(path.join(fx, 'ws2', 'norem'), 'commit', '-qm', 'x');
+  const nr = node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws2')]);
+  ok(nr.status === 2 && /NO-REMOTE/.test(nr.stdout) && /NOT READY/.test(nr.stdout), 'a repo with no remote cannot be READY');
+  fs.mkdirSync(path.join(fx, 'ws3', 'a', 'b', 'c'), { recursive: true }); git(path.join(fx, 'ws3', 'a', 'b', 'c'), 'init', '-q');
+  const deep = node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws3'), '--offline']);
+  ok(/NOT SCANNED: 1 git repo/.test(deep.stdout) && /a\/b\/c/.test(deep.stdout), 'a git repo deeper than --depth is reported as NOT SCANNED, not silently skipped', deep.stdout.slice(0, 400));
   // 2. each fix turns exactly its own probe green
   for (const b of key.bugs) {
     const ws = workspace('fix-' + b.id, { fixes: [b.fix], init: false });
@@ -126,6 +168,7 @@ try {
     '### FND-003 | Low bug, manual line in repro.txt', '- status: confirmed', '- severity: low', '- where: c.mjs:1', '- evidence: a.mjs:1 shows it', '- repro: see repro.txt', '',
     '### FND-004 | Depends on deployment', '- status: needs-validation', '- severity: medium', '- where: d.mjs:1', '- evidence: a.mjs:1 shows it', '- verdict-note: depends on a console setting', '',
     '### FND-005 | Depends on deployment, with the check', '- status: needs-validation', '- severity: low', '- where: e.mjs:1', '- evidence: a.mjs:1 shows it', '- verdict-note: depends on config', '- needs-check: the deployed index list', ''].join('\n'));
+  for (const n of ['a', 'b', 'c', 'd', 'e']) fs.writeFileSync(path.join(manWs, n + '.mjs'), 'x\n'); // the cited files must exist
   fs.mkdirSync(path.join(mf, 'probes'), { recursive: true }); fs.writeFileSync(path.join(mf, 'probes', 'p.mjs'), 'process.exit(1)\n');
   fs.writeFileSync(path.join(mf, 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node .audit/probes/p.mjs\nFND-003 | . | manual: open the screen on a phone and look\n');
   const mv = node([path.join(kit, 'core/scripts/validate.mjs'), manWs]);
@@ -133,16 +176,41 @@ try {
   ok(/FND-002: high but the repro is manual only/.test(mv.stdout) && !/FND-003: .*manual only/.test(mv.stdout), 'validate.mjs warns only for the high finding with a manual-only repro', mv.stdout.slice(0, 600));
   ok(/confirmed: 3\s+executable repro: 1\s+manual-only: 2/.test(mv.stdout), 'validate.mjs prints the manual-only count', mv.stdout.slice(0, 400));
   ok(/FND-004: needs-validation without "needs-check"/.test(mv.stdout) && !/FND-005: needs-validation without/.test(mv.stdout), 'validate.mjs warns when needs-validation lacks needs-check');
+  // cited evidence must exist: path:line is checked against the checked-out code
+  fs.mkdirSync(path.join(manWs, 'src'), { recursive: true }); fs.writeFileSync(path.join(manWs, 'src', 'a.mjs'), 'l1\nl2\nl3\n');
+  const fndOrig = fs.readFileSync(path.join(mf, 'findings.md'), 'utf8');
+  fs.writeFileSync(path.join(mf, 'findings.md'), fndOrig.replace('- where: a.mjs:1', '- where: src/a.mjs:2').replace('- where: b.mjs:1', '- where: src/nope.mjs:7').replace('- where: c.mjs:1', '- where: src/a.mjs:999'));
+  const vr = node([path.join(kit, 'core/scripts/validate.mjs'), manWs]);
+  ok(vr.status === 1 && /FND-002: where: src\/nope\.mjs:7 does not exist/.test(vr.stdout) && /FND-003: where: src\/a\.mjs:999 is beyond the end of the file \(4 lines\)/.test(vr.stdout) && !/FND-001: where/.test(vr.stdout), 'validate.mjs errors on a confirmed finding whose cited file or line does not exist', vr.stdout.slice(0, 500));
+  ok(node([path.join(kit, 'core/scripts/validate.mjs'), manWs, '--no-refs']).status === 0, 'validate.mjs --no-refs skips the code checks (for audits whose code is not checked out)');
+  fs.writeFileSync(path.join(mf, 'findings.md'), fndOrig);
+  fs.writeFileSync(path.join(mf, 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node .audit/probes/missing.mjs\nFND-003 | . | manual: x\n');
+  const vm = node([path.join(kit, 'core/scripts/validate.mjs'), manWs]);
+  ok(vm.status === 1 && /FND-001: the command refers to \.audit\/probes\/missing\.mjs, which does not exist/.test(vm.stdout), 'validate.mjs errors when a repro command points at a probe that does not exist', vm.stdout.slice(0, 400));
+  fs.writeFileSync(path.join(mf, 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node .audit/probes/p.mjs\nFND-003 | . | manual: open the screen on a phone and look\n');
+  const ms0 = node([path.join(kit, 'core/scripts/sweep.mjs'), manWs]);
+  ok(ms0.status === 3 && /NEEDS APPROVAL/.test(ms0.stdout) && !/\*\*STILL RED\*\*/.test(ms0.stdout), 'sweep runs nothing until commands are approved (exit 3, NEEDS APPROVAL)', ms0.status + ' ' + ms0.stdout.slice(300, 1100) + ms0.stderr);
+  fs.writeFileSync(path.join(manWs, '.audit', 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node -e "process.exit(process.env.SECRET_TOKEN_FOR_TEST ? 0 : 1)"\nFND-003 | . | manual: open the screen on a phone and look\n');
+  node([path.join(kit, 'core/scripts/sweep.mjs'), manWs, '--approve']);
+  const leaked = node([path.join(kit, 'core/scripts/sweep.mjs'), manWs], { env: { ...process.env, SECRET_TOKEN_FOR_TEST: 'leak' } });
+  ok(/FND-001 \| \*\*STILL RED\*\*/.test(leaked.stdout), 'sweep passes a scrubbed environment: a secret in the parent env does not reach the command', leaked.stdout.slice(0, 300));
+  const inh = node([path.join(kit, 'core/scripts/sweep.mjs'), manWs, '--inherit-env'], { env: { ...process.env, SECRET_TOKEN_FOR_TEST: 'leak' } });
+  ok(/FND-001 \| \*\*UNEXPECTED PASS\*\*/.test(inh.stdout), '--inherit-env passes the full environment when asked');
+  fs.writeFileSync(path.join(manWs, '.audit', 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node .audit/probes/p.mjs\nFND-003 | . | manual: open the screen on a phone and look\n');
+  const chg = node([path.join(kit, 'core/scripts/sweep.mjs'), manWs]);
+  ok(chg.status === 3 && /FND-001 \| \*\*NEEDS APPROVAL\*\*/.test(chg.stdout), 'a changed command needs approval again');
+  node([path.join(kit, 'core/scripts/sweep.mjs'), manWs, '--approve']);
   const ms = node([path.join(kit, 'core/scripts/sweep.mjs'), manWs]);
   ok(ms.status === 0 && /FND-002 \| \*\*MANUAL\*\*/.test(ms.stdout) && /FND-003 \| \*\*MANUAL\*\*/.test(ms.stdout) && /FND-001 \| \*\*STILL RED\*\*/.test(ms.stdout), 'sweep lists manual repros as MANUAL (never run, never a failure) and still runs the probe', ms.stdout.slice(0, 700));
   node([path.join(kit, 'core/scripts/report.mjs'), manWs]);
   const mr = fs.readFileSync(path.join(mf, 'report.md'), 'utf8');
   ok(/## Only you can check/.test(mr) && /FND-002 .*Firebase Auth sign-up setting/.test(mr) && /FND-005 .*deployed index list/.test(mr) && /FND-003 \(low\): open the screen on a phone/.test(mr), 'report.mjs lists needs-check items and manual repros under "Only you can check"', mr.slice(mr.indexOf('## Only')).slice(0, 700));
+  node([path.join(kit, 'core/scripts/sweep.mjs'), base, '--approve'], { env: { ...process.env, AUDIT_ROOT: base } });
   const sw = node([path.join(kit, 'core/scripts/sweep.mjs'), base], { env: { ...process.env, AUDIT_ROOT: base } });
   ok(sw.status === 0 && (sw.stdout.match(/STILL RED/g) || []).length >= ids.length, 'sweep reports every confirmed bug as STILL RED (known open), no regression', sw.stdout.slice(0, 500));
   // re-audit: mark commits, change a file the audit refers to plus a new one, expect delta to say so
-  node([path.join(kit, 'core/scripts/fresh.mjs'), base, '--mark', '--offline']);
-  ok(fs.existsSync(path.join(base, '.audit', 'audited.json')), 'fresh.mjs --mark writes audited.json');
+  node([path.join(kit, 'core/scripts/fresh.mjs'), base, '--mark', '--offline', '--allow-unverified']);
+  ok(fs.existsSync(path.join(base, '.audit', 'audited.json')), 'fresh.mjs --mark (with --allow-unverified for the offline fixtures) writes audited.json');
   const api = path.join(base, 'clinic-api');
   fs.appendFileSync(path.join(api, 'src', 'admin.mjs'), '\n// touched\n'); fs.writeFileSync(path.join(api, 'src', 'brand-new.mjs'), 'export const x = 1;\n');
   git(api, 'add', '-A'); git(api, 'commit', '-qm', 'change');
