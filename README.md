@@ -102,3 +102,7 @@ Method ideas came from public skills and docs: coverage ledger and verify-before
 Cloudflare's security-audit skill; interaction-first UX auditing and hard gates from the jezweb UX
 audit skill; root-cause-first debugging (systematic-debugging) and feedback-loop diagnosis; the
 Agent Skills layout and harness portability notes (vercel-labs/skills, pi docs).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
