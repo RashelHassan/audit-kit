@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // bench-prepare.mjs: make a BLIND benchmark workspace outside this repo, so the model under test cannot read the answer key.
-//   node tools/bench-prepare.mjs <out-dir> [--runs 3] [--label A]
-// Copies only bench/fixtures (never answer-key.json or probes/) into <out-dir>/<label>-1..N, each with its own git history
-// and a PROMPT.txt that does not mention seeded bugs. Refuses to write inside this repo. Score afterwards with tools/score.mjs.
+//   node tools/bench-prepare.mjs <out-dir> [--runs 3] [--label A] [--fixtures <dir>]
+// Copies only the fixtures (bench/fixtures by default; never answer-key.json or probes/) into <out-dir>/<label>-1..N,
+// each with its own git history and a PROMPT.txt that does not mention seeded bugs. Refuses to write inside this repo.
+// Score afterwards with tools/score.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -11,12 +12,14 @@ import { parseArgs } from '../core/scripts/lib/common.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-if (args.help || !args._[0]) { console.log('Usage: node tools/bench-prepare.mjs <out-dir> [--runs 3] [--label A]\nCreates blind copies of bench/fixtures (no answer key, no probes) outside the kit repo.'); process.exit(args.help ? 0 : 1); }
+if (args.help || !args._[0]) { console.log('Usage: node tools/bench-prepare.mjs <out-dir> [--runs 3] [--label A] [--fixtures <dir>]\nCreates blind copies of the fixtures (bench/fixtures by default; no answer key, no probes) outside the kit repo.'); process.exit(args.help ? 0 : 1); }
 const out = path.resolve(args._[0]);
 if (out === kit || out.startsWith(kit + path.sep)) { console.error('Refusing: the output folder is inside the kit repo, where the model could read bench/answer-key.json. Choose a folder elsewhere.'); process.exit(1); }
 const runs = Math.max(1, Number(args.runs) || 3); const label = typeof args.label === 'string' ? args.label : 'run';
-const src = path.join(kit, 'bench', 'fixtures');
-const copy = (a, b) => { fs.mkdirSync(b, { recursive: true }); for (const e of fs.readdirSync(a, { withFileTypes: true })) { const x = path.join(a, e.name), y = path.join(b, e.name); if (e.isDirectory()) copy(x, y); else fs.copyFileSync(x, y); } };
+const src = typeof args.fixtures === 'string' ? path.resolve(args.fixtures) : path.join(kit, 'bench', 'fixtures');
+if (!fs.existsSync(src) || !fs.statSync(src).isDirectory()) { console.error(`Refusing: fixtures folder not found: ${src}`); process.exit(1); }
+// A custom --fixtures folder may sit next to a key or probes; never copy either into the blind workspace.
+const copy = (a, b) => { fs.mkdirSync(b, { recursive: true }); for (const e of fs.readdirSync(a, { withFileTypes: true })) { if (['answer-key.json', 'probes', '.git'].includes(e.name)) continue; const x = path.join(a, e.name), y = path.join(b, e.name); if (e.isDirectory()) copy(x, y); else fs.copyFileSync(x, y); } };
 const made = [];
 for (let i = 1; i <= runs; i++) {
   const d = path.join(out, `${label}-${i}`); if (fs.existsSync(d)) { console.error(`Refusing: ${d} already exists.`); process.exit(1); }

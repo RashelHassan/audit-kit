@@ -1,0 +1,10 @@
+import { load, mkdb, verdict } from './_lib.mjs';
+const o = await load('clinic-api/src/orders.mjs');
+const w = await load('clinic-api/src/webhook.mjs');
+const db = await mkdb();
+o.createOrder(db, { id: 'o1', uid: 'u1', lines: [{ price: 100, qty: 1 }] });
+o.payOrder(db, 'o1', 115);
+o.shipOrder(db, 'o1');
+w.handlePaymentWebhook(db, { headers: { 'x-signature': 'x' }, body: { orderId: 'o1', amount: 1 } }, 'shh');
+const after = db.get('orders', 'o1');
+verdict(after.status === 'paid' && after.paid === 1, 'the webhook moved a shipped order back to paid for an arbitrary amount');

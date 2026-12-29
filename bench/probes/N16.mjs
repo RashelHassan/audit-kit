@@ -1,0 +1,11 @@
+import { load, mkdb, verdict } from './_lib.mjs';
+const { registerDoctor } = await load('clinic-api/src/doctors.mjs');
+const { markMilestone, claimBonus } = await load('clinic-api/src/onboarding.mjs');
+const db = await mkdb();
+registerDoctor(db, { uid: 'd1', name: 'A', regNo: 'A-1' });
+for (const m of ['profile', 'chamber', 'first_patient', 'first_rx', 'first_print']) markMilestone(db, 'd1', m);
+const d = db.get('doctors', 'd1');
+db.put('doctors', 'd1', { ...d, units: 100 });
+const r = claimBonus(db, 'd1');
+const stored = db.get('doctors', 'd1').units;
+verdict(r.units !== stored, `claimBonus returned ${r.units} while the new balance is ${stored}`);

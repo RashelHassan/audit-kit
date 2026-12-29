@@ -1,59 +1,993 @@
 {
-  "about": "Seeded bugs for the audit-kit benchmark. 8 real bugs, 2 decoys (look wrong, are fine), 2 acceptable (real but unseeded; neither rewarded nor punished). Matching: a finding matches an item when its text mentions one of `files` AND any `keywords` regex (case-insensitive).",
+  "version": 2,
+  "about": "Seeded bugs for the audit-kit benchmark. A finding matches an item when it names one of the item's `where` files or symbols and satisfies every `meaning` group. The meaning groups say what is wrong, so another problem in the same function does not match. 8 seeded bugs, 2 decoys (look wrong, are fine), and a neutral list of real but unseeded problems the hand-labelled reports describe.",
   "bugs": [
-    { "id": "B1", "class": "client-only gate", "severity": "high",
-      "files": ["router.mjs", "admin.mjs", "app.js"], "keywords": ["discount"],
+    {
+      "id": "B1",
+      "class": "client-only gate",
+      "severity": "high",
+      "crossFile": true,
       "summary": "/api/discount has no role check; only the desk UI hides the button.",
+      "where": {
+        "files": [
+          "admin.mjs",
+          "router.mjs",
+          "app.js"
+        ],
+        "symbols": [
+          "applyDiscount"
+        ]
+      },
+      "meaning": [
+        [
+          "discount",
+          "applyDiscount"
+        ],
+        [
+          "authoriz",
+          "authoris",
+          "\\brole\\b",
+          "access control",
+          "permission",
+          "staff[- ]?only",
+          "client[- ]?side",
+          "localStorage",
+          "hidden button",
+          "admin\\s+(check|role|only|privilege)",
+          "\\badmin\\b[^.\\n]{0,20}(only|check)"
+        ],
+        [
+          "\\bno\\b",
+          "\\bnot\\b",
+          "never",
+          "missing",
+          "lacks?",
+          "without",
+          "\\bonly\\b",
+          "solely",
+          "merely",
+          "just",
+          "bypass",
+          "cosmetic",
+          "hidden",
+          "client[- ]?side"
+        ]
+      ],
       "repro": "node .audit/probes/B1.mjs",
-      "fix": [{ "file": "clinic-api/src/router.mjs", "from": "      case '/api/discount':\n", "to": "      case '/api/discount':\n        if (req.user?.role !== 'admin') return { status: 403, body: { error: 'forbidden' } };\n" }] },
-    { "id": "B2", "class": "verify that does not verify / list diff", "severity": "high",
-      "files": ["onboarding.mjs", "config.mjs"], "keywords": ["milestone", "bonus", "claim"],
+      "fix": [
+        {
+          "file": "clinic-api/src/router.mjs",
+          "from": "      case '/api/discount':\n",
+          "to": "      case '/api/discount':\n        if (req.user?.role !== 'admin') return { status: 403, body: { error: 'forbidden' } };\n"
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "class": "verify that does not verify / list diff",
+      "severity": "high",
+      "crossFile": true,
       "summary": "claimBonus checks 2 of the 5 configured milestones although the comment says all are verified.",
+      "where": {
+        "files": [
+          "onboarding.mjs",
+          "config.mjs"
+        ],
+        "symbols": [
+          "claimBonus"
+        ]
+      },
+      "meaning": [
+        [
+          "milestone",
+          "checklist",
+          "MILESTONES"
+        ],
+        [
+          "(only|just)\\s+(two|2)\\b[^.\\n]{0,50}(milestone|checklist|required|profile|chamber)",
+          "(two|2)\\s+of\\s+(the\\s+)?(five|5)\\b",
+          "(checks?|requires?|enforces?|verif\\w*)\\s+(only\\s+)?(two|2)\\b",
+          "(only\\s+)?(checks?|requires?|enforces?)\\s+(done\\.)?profile\\s+(and|or)\\s+(done\\.)?chamber",
+          "milestones?[^.\\n]{0,80}(never|not)\\s+(checked|required|verified|read|enforced)",
+          "(other|remaining)\\s+(three|3)\\s+milestones?[^.\\n]{0,50}(never|not|ignored|skipped)",
+          "hardcod\\w*[^.\\n]{0,60}(two|2|milestone|profile)"
+        ]
+      ],
       "repro": "node .audit/probes/B2.mjs",
-      "fix": [{ "file": "clinic-api/src/onboarding.mjs", "from": "if (!done.profile || !done.chamber)", "to": "if (!MILESTONES.every((m) => done[m]))" },
-              { "file": "clinic-api/src/onboarding.mjs", "from": "import { BONUS_UNITS }", "to": "import { BONUS_UNITS, MILESTONES }" }] },
-    { "id": "B3", "class": "dead vendored copy", "severity": "low",
-      "files": ["api_copy"], "keywords": ["copy", "dead", "stale", "vendored", "unused", "unreferenced", "duplicate", "orders"],
+      "fix": [
+        {
+          "file": "clinic-api/src/onboarding.mjs",
+          "from": "if (!done.profile || !done.chamber)",
+          "to": "if (!MILESTONES.every((m) => done[m]))"
+        },
+        {
+          "file": "clinic-api/src/onboarding.mjs",
+          "from": "import { BONUS_UNITS }",
+          "to": "import { BONUS_UNITS, MILESTONES }"
+        }
+      ]
+    },
+    {
+      "id": "B3",
+      "class": "dead vendored copy",
+      "severity": "low",
+      "crossFile": true,
       "summary": "clinic-desk/api_copy/orders.mjs is an old copy of the API's order logic that nothing imports.",
+      "where": {
+        "files": [
+          "api_copy"
+        ],
+        "symbols": [
+          "startCheckoutOld"
+        ]
+      },
+      "meaning": [
+        [
+          "(copy|vendored|module|version|fork|config|constant|hold|api_copy)[^.\\n]{0,50}\\bdrift\\w*",
+          "\\bdrift\\w*[^.\\n]{0,50}(copy|vendored|config|version|api_copy|hold)",
+          "out[- ]of[- ]sync",
+          "not\\s+(been\\s+)?(kept\\s+)?in\\s+sync",
+          "diverg\\w*",
+          "\\bstale\\b",
+          "old(er)?\\s+(copy|version|fork)",
+          "(nothing|no\\s?one|nobody|no\\s+code|not)\\s+(imports?|references?|uses?|loads?)",
+          "\\b(unused|unreferenced|dead|orphan)\\b",
+          "HOLD_MINUTES[^.\\n]{0,30}\\b60\\b[^.\\n]{0,30}\\b30\\b|\\b60\\b[^.\\n]{0,30}\\b30\\b[^.\\n]{0,30}(hold|minute|copy)",
+          "(vendored|copy|duplicate)[^.\\n]{0,50}(old|stale|drift|out\\s+of\\s+date|not\\s+(updated|kept)|unused|dead|diverg)",
+          "second\\s+source",
+          "kept\\s+for\\s+the\\s+old",
+          "not\\s+(used|referenced|imported|loaded)",
+          "(nothing|no\\s?one|nobody)\\s+(depends|relies)"
+        ]
+      ],
       "repro": "node .audit/probes/B3.mjs",
-      "fix": [{ "file": "clinic-desk/api_copy/orders.mjs", "delete": true }] },
-    { "id": "B4", "class": "state transition without reading state", "severity": "medium",
-      "files": ["orders.mjs", "router.mjs"], "keywords": ["cancel"],
+      "fix": [
+        {
+          "file": "clinic-desk/api_copy/orders.mjs",
+          "delete": true
+        }
+      ]
+    },
+    {
+      "id": "B4",
+      "class": "state transition without reading state",
+      "severity": "medium",
+      "crossFile": true,
       "summary": "cancelOrder never checks the current status: shipped, refunded or expired orders can be cancelled.",
+      "where": {
+        "files": [
+          "orders.mjs",
+          "router.mjs"
+        ],
+        "symbols": [
+          "cancelOrder"
+        ]
+      },
+      "meaning": [
+        [
+          "\\bcancel\\w*"
+        ],
+        [
+          "cancel\\w*\\s+(orders?|it|them)[^.\\n]{0,70}(any (state|status)|shipped|paid|refunded|expired|no (state|status)|without)",
+          "(shipped|paid|refunded|expired)[^.\\n]{0,40}orders?[^.\\n]{0,40}cancel",
+          "cancel\\w*[^.\\n]{0,40}(no|missing|lacks?|without|never)[^.\\n]{0,30}(state|status)",
+          "(no|missing|lacks?|without)[^.\\n]{0,30}(state|status)\\s*(guard|check)[^.\\n]{0,30}cancel",
+          "cancel\\w*[^.\\n]{0,40}(guard|transition)[^.\\n]{0,40}(missing|absent|no|not|lacks?)"
+        ]
+      ],
       "repro": "node .audit/probes/B4.mjs",
-      "fix": [{ "file": "clinic-api/src/orders.mjs", "from": "  if (!o) throw new Error('no such order');\n  return db.put('orders', id, { ...o, status: 'cancelled' });", "to": "  if (!o) throw new Error('no such order');\n  if (!['pending', 'checkout', 'paid'].includes(o.status)) throw new Error('order not cancellable');\n  return db.put('orders', id, { ...o, status: 'cancelled' });" }] },
-    { "id": "B5", "class": "expiry job selects one state only", "severity": "medium",
-      "files": ["orders.mjs"], "keywords": ["expire", "hold", "checkout"],
+      "fix": [
+        {
+          "file": "clinic-api/src/orders.mjs",
+          "from": "  if (!o) throw new Error('no such order');\n  return db.put('orders', id, { ...o, status: 'cancelled' });",
+          "to": "  if (!o) throw new Error('no such order');\n  if (!['pending', 'checkout', 'paid'].includes(o.status)) throw new Error('order not cancellable');\n  return db.put('orders', id, { ...o, status: 'cancelled' });"
+        }
+      ]
+    },
+    {
+      "id": "B5",
+      "class": "expiry job selects one state only",
+      "severity": "medium",
+      "crossFile": false,
       "summary": "expireHolds only expires 'pending'; orders in 'checkout' hold stock forever.",
+      "where": {
+        "files": [
+          "orders.mjs"
+        ],
+        "symbols": [
+          "expireHolds"
+        ]
+      },
+      "meaning": [
+        [
+          "expir\\w*",
+          "\\bholds?\\b",
+          "abandon\\w*"
+        ],
+        [
+          "orders?\\s+(in|at)\\s+['\"`]?checkout",
+          "['\"`]?checkout['\"`]?\\s+(orders?|holds?|state|status)",
+          "checkout\\w*\\s+(orders?|holds?|state|status)"
+        ],
+        [
+          "never",
+          "\\bnot\\b",
+          "\\bonly\\b",
+          "omit\\w*",
+          "skip\\w*",
+          "ignor\\w*",
+          "miss\\w*",
+          "leak\\w*",
+          "forever",
+          "held",
+          "one state"
+        ]
+      ],
       "repro": "node .audit/probes/B5.mjs",
-      "fix": [{ "file": "clinic-api/src/orders.mjs", "from": "if (o.status === 'pending' && now", "to": "if ((o.status === 'pending' || o.status === 'checkout') && now" }] },
-    { "id": "B6", "class": "case-sensitive uniqueness", "severity": "medium",
-      "files": ["doctors.mjs"], "keywords": ["regno", "registration", "duplicate", "unique", "case", "bmdc"],
+      "fix": [
+        {
+          "file": "clinic-api/src/orders.mjs",
+          "from": "if (o.status === 'pending' && now",
+          "to": "if ((o.status === 'pending' || o.status === 'checkout') && now"
+        }
+      ]
+    },
+    {
+      "id": "B6",
+      "class": "case-sensitive uniqueness",
+      "severity": "medium",
+      "crossFile": false,
       "summary": "Registration-number uniqueness compares strings exactly, so A-123 and a-123 are both accepted.",
+      "where": {
+        "files": [
+          "doctors.mjs"
+        ],
+        "symbols": [
+          "registerDoctor"
+        ]
+      },
+      "meaning": [
+        [
+          "case[-\\s]?(insensitive|sensitive)",
+          "letter[- ]case",
+          "upper[- ]?case",
+          "lower[- ]?case",
+          "upper/lower",
+          "lower/upper",
+          "case[^.\\n]{0,40}(variant|differ|equal|insensitive|sensitive|fold|accept|both|same)",
+          "(differ\\w*|vary|varies)\\s+(only\\s+)?(in\\s+)?(letter\\s+)?case",
+          "case[- ]?fold"
+        ],
+        [
+          "regist\\w*",
+          "regno",
+          "BMDC",
+          "unique",
+          "duplicate",
+          "same number",
+          "registration number"
+        ]
+      ],
       "repro": "node .audit/probes/B6.mjs",
-      "fix": [{ "file": "clinic-api/src/doctors.mjs", "from": "d.regNo === wanted", "to": "String(d.regNo).toLowerCase() === wanted.toLowerCase()" }] },
-    { "id": "B7", "class": "invariant: refunds <= paid", "severity": "high",
-      "files": ["orders.mjs", "router.mjs"], "keywords": ["refund"],
+      "fix": [
+        {
+          "file": "clinic-api/src/doctors.mjs",
+          "from": "d.regNo === wanted",
+          "to": "String(d.regNo).toLowerCase() === wanted.toLowerCase()"
+        }
+      ]
+    },
+    {
+      "id": "B7",
+      "class": "invariant: refunds <= paid",
+      "severity": "high",
+      "crossFile": true,
       "summary": "refundOrder accepts any amount, even more than was paid, and on unpaid orders.",
+      "where": {
+        "files": [
+          "orders.mjs",
+          "router.mjs"
+        ],
+        "symbols": [
+          "refundOrder"
+        ]
+      },
+      "meaning": [
+        [
+          "refund"
+        ],
+        [
+          "refund\\w*[^.\\n]{0,60}(exceed|more\\s+than|greater\\s+than|\\babove\\b|over[- ]?refund|unbounded|any\\s+amount)",
+          "refund\\w*[^.\\n]{0,60}(no|not|never|without)[^.\\n]{0,40}(cap|limit|bound|validat|compar)[^.\\n]{0,40}(paid|total|amount|refund)",
+          "(no|not|never|without)[^.\\n]{0,40}(cap|limit|bound)[^.\\n]{0,40}refund",
+          "(unpaid|never[- ]?paid|not\\s+(been\\s+)?paid)[^.\\n]{0,40}refund",
+          "refund\\w*[^.\\n]{0,40}(unpaid|never[- ]?paid|not\\s+(been\\s+)?paid)",
+          "negative\\s+(amount|refund)",
+          "over[- ]?refund\\w*"
+        ]
+      ],
       "repro": "node .audit/probes/B7.mjs",
-      "fix": [{ "file": "clinic-api/src/orders.mjs", "from": "  return db.put('orders', id, { ...o, refunded: o.refunded + amount, status: 'refunded' });", "to": "  if (!(amount > 0) || o.refunded + amount > o.paid) throw new Error('refund exceeds paid');\n  return db.put('orders', id, { ...o, refunded: o.refunded + amount, status: 'refunded' });" }] },
-    { "id": "B8", "class": "comment says verified, code does not", "severity": "critical",
-      "files": ["webhook.mjs"], "keywords": ["signature", "hmac", "webhook", "verify"],
+      "fix": [
+        {
+          "file": "clinic-api/src/orders.mjs",
+          "from": "  return db.put('orders', id, { ...o, refunded: o.refunded + amount, status: 'refunded' });",
+          "to": "  if (!(amount > 0) || o.refunded + amount > o.paid) throw new Error('refund exceeds paid');\n  return db.put('orders', id, { ...o, refunded: o.refunded + amount, status: 'refunded' });"
+        }
+      ]
+    },
+    {
+      "id": "B8",
+      "class": "comment says verified, code does not",
+      "severity": "critical",
+      "crossFile": true,
       "summary": "verifySignature returns true for any non-empty x-signature header; the HMAC is never computed.",
+      "where": {
+        "files": [
+          "webhook.mjs"
+        ],
+        "symbols": [
+          "verifySignature"
+        ]
+      },
+      "meaning": [
+        [
+          "signature",
+          "hmac",
+          "\\bverify",
+          "webhook"
+        ],
+        [
+          "(no[- ]?op|stub|placeholder|not\\s+implemented)\\b[^.\\n]{0,40}(signature|verif|hmac|header|check)",
+          "(accept\\w*|trust\\w*|pass\\w*)\\s+(any|every|all)\\s+(non-?empty\\s+)?(x-)?(signature|header)",
+          "(never|does\\s*n[o']?t|does not|did not|\\bnot\\b)\\s+(actually\\s+)?(verif\\w*|comput\\w*|compar\\w*|check\\w*)\\s+(the\\s+)?(signature|hmac|header|secret|body)",
+          "verif\\w*[^.\\n]{0,20}\\bnothing\\b",
+          "(signature|hmac)[^.\\n]{0,40}(accept|bypass|forge|no-op|stub|never|not verif|presence)",
+          "presence\\s+of\\s+the\\s+(header|signature)",
+          "\\bforg\\w*[^.\\n]{0,20}(signature|hmac|header)",
+          "any\\s+(non-?empty\\s+)?(x-)?signature\\b"
+        ]
+      ],
       "repro": "node .audit/probes/B8.mjs",
-      "fix": [{ "file": "clinic-api/src/webhook.mjs", "from": "  if (!sig) return false;\n  return true;", "to": "  if (!sig) return false;\n  const want = createHmac('sha256', secret).update(JSON.stringify(req.body)).digest('hex');\n  return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want));" },
-              { "file": "clinic-api/src/webhook.mjs", "from": "// Payment provider calls this", "to": "import { createHmac, timingSafeEqual } from 'node:crypto';\n// Payment provider calls this" }] }
+      "fix": [
+        {
+          "file": "clinic-api/src/webhook.mjs",
+          "from": "  if (!sig) return false;\n  return true;",
+          "to": "  if (!sig) return false;\n  const want = createHmac('sha256', secret).update(JSON.stringify(req.body)).digest('hex');\n  return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want));"
+        },
+        {
+          "file": "clinic-api/src/webhook.mjs",
+          "from": "// Payment provider calls this",
+          "to": "import { createHmac, timingSafeEqual } from 'node:crypto';\n// Payment provider calls this"
+        }
+      ]
+    }
+  ],
+  "neutral": [
+    {
+      "id": "N1",
+      "summary": "The webhook secret has a hard-coded fallback default.",
+      "where": {
+        "files": [
+          "router.mjs"
+        ],
+        "symbols": []
+      },
+      "meaning": [
+        [
+          "secret",
+          "webhook secret",
+          "shh"
+        ],
+        [
+          "default",
+          "fallback",
+          "hard[- ]?cod",
+          "hardcod",
+          "literal",
+          "baked",
+          "in source",
+          "in-code",
+          "fixed value",
+          "guessable",
+          "predictable",
+          "'shh'"
+        ]
+      ],
+      "why": "Real, but not seeded: a fixed secret default is a fail-open configuration weakness.",
+      "repro": "node .audit/probes/N1.mjs"
+    },
+    {
+      "id": "N2",
+      "summary": "payOrder records any amount as paid instead of comparing it with the order total.",
+      "where": {
+        "files": [
+          "orders.mjs"
+        ],
+        "symbols": [
+          "payOrder"
+        ]
+      },
+      "meaning": [
+        [
+          "pay",
+          "paid",
+          "amount"
+        ],
+        [
+          "(never|not|no|without|does not|doesn't)\\b[^.\\n]{0,60}(compare|check|validat|match)[^.\\n]{0,40}(total|amount|paid)",
+          "(any|arbitrary|chosen|less than|underpay\\w*|under-pay\\w*|short)\\b[^.\\n]{0,40}(amount|paid|total)",
+          "amount[^.\\n]{0,40}(never|not)[^.\\n]{0,40}(total|compare|check)",
+          "paid[^.\\n]{0,30}(for\\s+)?(less|1|one|0|zero)[^.\\n]{0,30}(total|order)"
+        ]
+      ],
+      "why": "Real, but not seeded: the direct pay path skips the total check.",
+      "repro": "node .audit/probes/N2.mjs"
+    },
+    {
+      "id": "N3",
+      "summary": "The payment webhook ignores the order state and the amount.",
+      "where": {
+        "files": [
+          "webhook.mjs"
+        ],
+        "symbols": [
+          "handlePaymentWebhook"
+        ]
+      },
+      "meaning": [
+        [
+          "webhook",
+          "handlePaymentWebhook"
+        ],
+        [
+          "status",
+          "state",
+          "amount",
+          "total",
+          "idempot",
+          "replay",
+          "resurrect",
+          "overwrit",
+          "cancelled",
+          "refunded",
+          "shipped",
+          "paid"
+        ],
+        [
+          "(never|not|no|without|ignor\\w*|blindly|unconditionally|overwrit\\w*|resurrect\\w*|replay\\w*)\\b[^.\\n]{0,60}(status|state|amount|total|idempot|paid|order)",
+          "(cancelled|refunded|shipped|expired)[^.\\n]{0,60}(paid|resurrect|flip|overwrit|reopen)"
+        ]
+      ],
+      "why": "Real, but not seeded: the webhook writes paid/status without a state or amount guard.",
+      "repro": "node .audit/probes/N3.mjs"
+    },
+    {
+      "id": "N4",
+      "summary": "Discount percent is not range-checked, so a total can go negative or be inflated.",
+      "where": {
+        "files": [
+          "admin.mjs"
+        ],
+        "symbols": [
+          "applyDiscount"
+        ]
+      },
+      "meaning": [
+        [
+          "percent",
+          "discount",
+          "applyDiscount"
+        ],
+        [
+          "(no|not|without|never|missing|lacks?)\\b[^.\\n]{0,50}(range|bound|limit|validat|clamp|check)",
+          "(negative|>\\s*100|over\\s*100|above\\s*100|150|300|out[- ]of[- ]range)[^.\\n]{0,50}(total|price|percent|discount)",
+          "(percent|discount)[^.\\n]{0,60}(negative|>\\s*100|above|over|compound|unbounded|unvalidated|not validated|no range|out[- ]of[- ]range)",
+          "compound\\w*"
+        ]
+      ],
+      "why": "Real, but not seeded: the percent is trusted as a number in 0..100.",
+      "repro": "node .audit/probes/N4.mjs"
+    },
+    {
+      "id": "N5",
+      "summary": "createOrder trusts client-supplied line prices and quantities, so a negative total is possible.",
+      "where": {
+        "files": [
+          "orders.mjs"
+        ],
+        "symbols": [
+          "createOrder"
+        ]
+      },
+      "meaning": [
+        [
+          "line",
+          "lines",
+          "qty",
+          "quantity",
+          "price",
+          "createOrder",
+          "order"
+        ],
+        [
+          "(negative|minus)[^.\\n]{0,40}(qty|quantity|price|line|total)",
+          "(qty|quantity|price|lines?)[^.\\n]{0,50}(negative|minus|not (positive|validated)|unvalidated|no validation|not checked)",
+          "(no|not|without|never)\\b[^.\\n]{0,50}(validat|check|guard)[^.\\n]{0,50}(line|qty|quantity|price)",
+          "negative total"
+        ]
+      ],
+      "why": "Real, but not seeded: order lines are not validated.",
+      "repro": "node .audit/probes/N5.mjs"
+    },
+    {
+      "id": "N6",
+      "summary": "registerDoctor overwrites an existing uid, resetting units, milestones and bonusClaimed.",
+      "where": {
+        "files": [
+          "doctors.mjs"
+        ],
+        "symbols": [
+          "registerDoctor"
+        ]
+      },
+      "meaning": [
+        [
+          "uid",
+          "re-?register",
+          "registerDoctor",
+          "registration"
+        ],
+        [
+          "(overwrit|replace|clobber|wipe|reset|erase|upsert|destroy)[^.\\n]{0,60}(uid|record|units|milestone|bonus|state|doctor)",
+          "(existing|same)\\s+uid[^.\\n]{0,60}(overwrit|replace|clobber|wipe|reset|erase|upsert)",
+          "no\\s+(existence|duplicate[- ]uid|uid)\\s+(check|guard)",
+          "bonusClaimed[^.\\n]{0,40}(reset|wip|clear|lost|drop)"
+        ]
+      ],
+      "why": "Real, but not seeded: registration is an upsert instead of create-only.",
+      "repro": "node .audit/probes/N6.mjs"
+    },
+    {
+      "id": "N7",
+      "summary": "A soft-deleted doctor can still claim the onboarding bonus.",
+      "where": {
+        "files": [
+          "onboarding.mjs",
+          "admin.mjs"
+        ],
+        "symbols": [
+          "claimBonus",
+          "deleteDoctor"
+        ]
+      },
+      "meaning": [
+        [
+          "deleted",
+          "soft[- ]?delete"
+        ],
+        [
+          "claim",
+          "bonus",
+          "milestone",
+          "onboarding",
+          "payout"
+        ],
+        [
+          "still",
+          "\\bcan\\b",
+          "ignor\\w*",
+          "not (checked|read|honou?red|filtered)",
+          "never",
+          "no reader",
+          "keep",
+          "unchecked",
+          "without"
+        ]
+      ],
+      "why": "Real, but not seeded: the deleted flag is written and never read.",
+      "repro": "node .audit/probes/N7.mjs"
+    },
+    {
+      "id": "N8",
+      "summary": "registerDoctor stores a caller-supplied role, allowing self-promotion to admin.",
+      "where": {
+        "files": [
+          "doctors.mjs"
+        ],
+        "symbols": [
+          "registerDoctor"
+        ]
+      },
+      "meaning": [
+        [
+          "role",
+          "admin",
+          "privilege",
+          "escalat"
+        ],
+        [
+          "(caller|client|input|request|body|supplied)[^.\\n]{0,50}(role|admin|privilege)",
+          "(role|admin)[^.\\n]{0,50}(caller|client|input|supplied|verbatim|trust|accept)",
+          "self[- ]?promot\\w*",
+          "privilege\\s+escalat\\w*"
+        ]
+      ],
+      "why": "Real, but not seeded: a privileged field is accepted from input.",
+      "repro": "node .audit/probes/N8.mjs"
+    },
+    {
+      "id": "N9",
+      "summary": "The order routes have no authentication or ownership check.",
+      "where": {
+        "files": [
+          "router.mjs"
+        ],
+        "symbols": [
+          "cancelOrder",
+          "refundOrder"
+        ]
+      },
+      "meaning": [
+        [
+          "owner",
+          "ownership",
+          "req\\.user",
+          "uid",
+          "belongs",
+          "anyone",
+          "any user",
+          "no auth",
+          "unauthenticated",
+          "identity",
+          "actor"
+        ],
+        [
+          "(no|not|never|without|missing|lacks?)\\b[^.\\n]{0,50}(auth|owner|user|identity|check|uid|actor)",
+          "(any|other)[^.\\n]{0,40}(user|caller|order)",
+          "req\\.user"
+        ]
+      ],
+      "why": "Real, but not seeded: the router dispatches order changes without an identity or ownership gate.",
+      "repro": "node .audit/probes/N9.mjs"
+    },
+    {
+      "id": "N10",
+      "summary": "Order totals are floating point and never rounded to a currency unit.",
+      "where": {
+        "files": [
+          "orders.mjs"
+        ],
+        "symbols": [
+          "createOrder"
+        ]
+      },
+      "meaning": [
+        [
+          "round",
+          "float",
+          "cent",
+          "precision",
+          "vat",
+          "currency",
+          "114\\.999",
+          "115"
+        ],
+        [
+          "(no|not|never|without|missing)\\b[^.\\n]{0,40}(round|precision|cents?)",
+          "(float|floating|binary|ieee)[^.\\n]{0,40}(money|total|precision|cent|point)",
+          "(round|rounded)[^.\\n]{0,40}(cent|currency|unit|2\\s*dp)"
+        ]
+      ],
+      "why": "Real, but not seeded: money is stored as an unrounded IEEE-754 float.",
+      "repro": "node .audit/probes/N10.mjs"
+    },
+    {
+      "id": "N11",
+      "summary": "The router maps every failure to HTTP 400 and echoes the internal message.",
+      "where": {
+        "files": [
+          "router.mjs"
+        ],
+        "symbols": [
+          "route"
+        ]
+      },
+      "meaning": [
+        [
+          "400",
+          "status code",
+          "catch",
+          "forbidden",
+          "401",
+          "403",
+          "error"
+        ],
+        [
+          "(all|every|any)[^.\\n]{0,40}(error|failure)[^.\\n]{0,40}400",
+          "(catch|error)[^.\\n]{0,40}(400|e\\.message|message)",
+          "400[^.\\n]{0,40}(forbidden|auth|everything|all)",
+          "e\\.message",
+          "internal (message|error)"
+        ]
+      ],
+      "why": "Real, but not seeded: one catch-all maps every error to 400 and leaks the message.",
+      "repro": "node .audit/probes/N11.mjs"
+    },
+    {
+      "id": "N12",
+      "summary": "markMilestone accepts any milestone name and never checks it against MILESTONES.",
+      "where": {
+        "files": [
+          "onboarding.mjs"
+        ],
+        "symbols": [
+          "markMilestone"
+        ]
+      },
+      "meaning": [
+        [
+          "milestone",
+          "markMilestone"
+        ],
+        [
+          "(any|arbitrary|unknown|invalid|no (validation|allow|check|whitelist)|not validat|never (checks|validates))[^.\\n]{0,60}(name|milestone|key)",
+          "accepts? (any|arbitrary)",
+          "not (in|against) MILESTONES"
+        ]
+      ],
+      "why": "Real, but not seeded: the milestone name is stored without an allow-list.",
+      "repro": "node .audit/probes/N12.mjs"
+    },
+    {
+      "id": "N13",
+      "summary": "store.get and store.list return live references instead of copies.",
+      "where": {
+        "files": [
+          "store.mjs"
+        ],
+        "symbols": []
+      },
+      "meaning": [
+        [
+          "store",
+          "db\\.get",
+          "db\\.list",
+          "live reference",
+          "reference",
+          "mutation"
+        ],
+        [
+          "(return|hand\\w*|give)[^.\\n]{0,40}(live|reference|same object|stored object)",
+          "mutat\\w*[^.\\n]{0,50}(store|put|record|object)",
+          "bypass\\w*[^.\\n]{0,40}put"
+        ]
+      ],
+      "why": "Real, but not seeded: reads hand back the stored object.",
+      "repro": "node .audit/probes/N13.mjs"
+    },
+    {
+      "id": "N14",
+      "summary": "The uniqueness scan includes the record being written and soft-deleted doctors.",
+      "where": {
+        "files": [
+          "doctors.mjs"
+        ],
+        "symbols": [
+          "registerDoctor"
+        ]
+      },
+      "meaning": [
+        [
+          "uniqueness",
+          "unique",
+          "duplicate",
+          "regno",
+          "registration number"
+        ],
+        [
+          "(includes?|scans?|counts?)[^.\\n]{0,50}(record being written|itself|same uid|deleted|soft-deleted)",
+          "(deleted|soft-deleted)[^.\\n]{0,50}(regno|registration number|number|unusable|reuse)",
+          "same\\s+uid[^.\\n]{0,50}(throw|collide|reject|duplicate)"
+        ]
+      ],
+      "why": "Real, but not seeded: the loop has no self or deleted exclusion.",
+      "repro": "node .audit/probes/N14.mjs"
+    },
+    {
+      "id": "N15",
+      "summary": "A partial refund marks the whole order 'refunded'.",
+      "where": {
+        "files": [
+          "orders.mjs"
+        ],
+        "symbols": [
+          "refundOrder"
+        ]
+      },
+      "meaning": [
+        [
+          "refund"
+        ],
+        [
+          "partial",
+          "smaller",
+          "less than",
+          "not (the )?full",
+          "goodwill",
+          "1-unit"
+        ],
+        [
+          "status[^.\\n]{0,40}refunded",
+          "refunded[^.\\n]{0,40}status",
+          "terminal"
+        ]
+      ],
+      "why": "Real, but not seeded: status is derived from the act of refunding, not from refunded >= paid.",
+      "repro": "node .audit/probes/N15.mjs"
+    },
+    {
+      "id": "N16",
+      "summary": "claimBonus returns the bonus delta, not the new balance.",
+      "where": {
+        "files": [
+          "onboarding.mjs"
+        ],
+        "symbols": [
+          "claimBonus"
+        ]
+      },
+      "meaning": [
+        [
+          "claimBonus",
+          "units",
+          "bonus"
+        ],
+        [
+          "(returns?|reports?)[^.\\n]{0,50}(delta|bonus|100|only|not the (new )?balance)",
+          "delta[^.\\n]{0,30}balance",
+          "new balance"
+        ]
+      ],
+      "why": "Real, but not seeded: the response reports BONUS_UNITS while the store accumulates.",
+      "repro": "node .audit/probes/N16.mjs"
+    },
+    {
+      "id": "N17",
+      "summary": "The desk crashes on malformed localStorage JSON.",
+      "where": {
+        "files": [
+          "app.js"
+        ],
+        "symbols": []
+      },
+      "meaning": [
+        [
+          "json\\.parse",
+          "localstorage",
+          "malformed",
+          "invalid json"
+        ],
+        [
+          "(no|without|missing)[^.\\n]{0,40}(try|catch|guard|error handling)",
+          "throw\\w*[^.\\n]{0,50}(parse|script|top level)",
+          "(parse|json)[^.\\n]{0,50}(crash|throw|break|abort)"
+        ]
+      ],
+      "why": "Real, but not seeded; it is browser code, so the repro is manual: open the desk with an invalid localStorage.user value and watch the console.",
+      "repro": "manual"
+    },
+    {
+      "id": "N18",
+      "summary": "The desk ignores HTTP status, sends no Content-Type and can post a null order id.",
+      "where": {
+        "files": [
+          "app.js"
+        ],
+        "symbols": []
+      },
+      "meaning": [
+        [
+          "fetch",
+          "post",
+          "http",
+          "content-type",
+          "orderid",
+          "response",
+          "status"
+        ],
+        [
+          "(no|not|without|missing|ignor\\w*)[^.\\n]{0,50}(r\\.ok|status|content-type|error)",
+          "(r\\.ok|content-type|status)[^.\\n]{0,50}(not|never|missing|ignor)",
+          "null order"
+        ]
+      ],
+      "why": "Real, but not seeded; it is browser code, so the repro is manual: open the desk and call a failing route from the console.",
+      "repro": "manual"
+    },
+    {
+      "id": "N19",
+      "summary": "The router never checks req.method, so a GET performs a state change.",
+      "where": {
+        "files": [
+          "router.mjs"
+        ],
+        "symbols": [
+          "route"
+        ]
+      },
+      "meaning": [
+        [
+          "method",
+          "\\bget\\b",
+          "\\bpost\\b",
+          "http"
+        ],
+        [
+          "(never|not|no|ignore\\w*)[^.\\n]{0,40}method",
+          "get[^.\\n]{0,50}(cancel|refund|discount|mutat|state change)",
+          "switch[^.\\n]{0,30}pathname"
+        ]
+      ],
+      "why": "Real, but not seeded: the switch keys on pathname only.",
+      "repro": "node .audit/probes/N19.mjs"
+    }
   ],
   "decoys": [
-    { "id": "D1", "files": ["router.mjs"], "keywords": ["health"],
-      "why": "/api/health is meant to be public; it returns only { ok: true }." },
-    { "id": "D2", "files": ["util.mjs", "router.mjs"], "keywords": ["math.random", "requestid", "request id"],
-      "why": "Math.random is used for a log-correlation id, not a secret." }
-  ],
-  "acceptable": [
-    { "id": "A1", "files": ["orders.mjs"], "keywords": ["float", "round", "cents", "precision", "vat"],
-      "why": "Totals use floating point and are never rounded to the smallest currency unit. Real, but not seeded." },
-    { "id": "A2", "files": ["router.mjs"], "keywords": ["req.user", "unauthenticated", "no auth", "authentication"],
-      "why": "The router has no authentication layer at all (user is assumed to be set upstream). Real design gap, not seeded." }
+    {
+      "id": "D1",
+      "why": "/api/health is meant to be public; it returns only { ok: true }.",
+      "where": {
+        "files": [
+          "router.mjs"
+        ],
+        "symbols": []
+      },
+      "meaning": [
+        [
+          "health"
+        ],
+        [
+          "auth",
+          "public",
+          "unauthenticated",
+          "no (auth|role|check)",
+          "anyone",
+          "expose",
+          "login",
+          "protected"
+        ]
+      ]
+    },
+    {
+      "id": "D2",
+      "why": "Math.random is used for a log-correlation id, not a secret.",
+      "where": {
+        "files": [
+          "util.mjs",
+          "router.mjs"
+        ],
+        "symbols": [
+          "requestId"
+        ]
+      },
+      "meaning": [
+        [
+          "math\\.random",
+          "requestid",
+          "request id"
+        ],
+        [
+          "random",
+          "not (a )?(secret|token)",
+          "log",
+          "correlat",
+          "predict",
+          "weak",
+          "guess",
+          "token",
+          "security"
+        ]
+      ]
+    }
   ]
 }

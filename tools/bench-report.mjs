@@ -27,18 +27,21 @@ for (const f of files) {
 }
 const arms = [...new Set(runs.map((r) => r.arm))].sort();
 const stat = (xs) => ({ n: xs.length, mean: xs.reduce((a, b) => a + b, 0) / xs.length, min: Math.min(...xs), max: Math.max(...xs) });
+/** `proven` is only present in results scored with --verify-repros; absent means "not measured". */
+const provenStat = (rs) => { const xs = rs.filter((r) => typeof r.proven === 'number').map((r) => r.proven); return xs.length ? stat(xs) : null; };
 const rows = arms.map((arm) => {
   const rs = runs.filter((r) => r.arm === arm);
-  return { arm, n: rs.length, recall: stat(rs.map((r) => r.recall)), confirmed: stat(rs.map((r) => r.confirmed || 0)), fa: stat(rs.map((r) => r.falseAlarms || 0)), dumps: stat(rs.map((r) => r.dumps || 0)) };
+  return { arm, n: rs.length, recall: stat(rs.map((r) => r.recall)), confirmed: stat(rs.map((r) => r.confirmed || 0)), fa: stat(rs.map((r) => r.falseAlarms || 0)), dumps: stat(rs.map((r) => r.dumps || 0)), proven: provenStat(rs) };
 });
 
-if (args.json) console.log(JSON.stringify({ runs: runs.map(({ arm, file, recall, found, confirmed, falseAlarms, dumps }) => ({ arm, file: path.relative(dir, file), recall, found, confirmed, falseAlarms, dumps })), arms: rows }, null, 2));
+if (args.json) console.log(JSON.stringify({ runs: runs.map(({ arm, file, recall, found, confirmed, falseAlarms, dumps, proven }) => ({ arm, file: path.relative(dir, file), recall, found, confirmed, falseAlarms, dumps, ...(typeof proven === 'number' ? { proven } : {}) })), arms: rows }, null, 2));
 else {
   console.log('# Benchmark report\n');
-  console.log('| arm | runs | recall mean (min–max) | confirmed mean | false alarms mean (max) | dumps |');
-  console.log('|---|---|---|---|---|---|');
-  for (const r of rows) console.log(`| ${r.arm} | ${r.n} | ${r.recall.mean.toFixed(2)} (${r.recall.min.toFixed(2)}–${r.recall.max.toFixed(2)}) | ${r.confirmed.mean.toFixed(1)} | ${r.fa.mean.toFixed(1)} (${r.fa.max}) | ${r.dumps.mean.toFixed(1)} |`);
+  console.log('| arm | runs | recall mean (min–max) | confirmed mean | false alarms mean (max) | dumps | proven |');
+  console.log('|---|---|---|---|---|---|---|');
+  for (const r of rows) console.log(`| ${r.arm} | ${r.n} | ${r.recall.mean.toFixed(2)} (${r.recall.min.toFixed(2)}–${r.recall.max.toFixed(2)}) | ${r.confirmed.mean.toFixed(1)} | ${r.fa.mean.toFixed(1)} (${r.fa.max}) | ${r.dumps.mean.toFixed(1)} | ${r.proven ? `${r.proven.mean.toFixed(1)} (${r.proven.min}–${r.proven.max})` : '-'} |`);
   console.log(`\n${runs.length} run(s) in ${arms.length} arm(s). Every run is checked; a mean cannot hide a bad run.`);
+  console.log("`proven` is shown when the result files were scored with --verify-repros, and '-' when they were not.");
 }
 
 const bad = [];

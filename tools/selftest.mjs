@@ -128,6 +128,15 @@ try {
   const bp = node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(tmp, 'blind'), '--runs', '2']);
   ok(bp.status === 0 && fs.existsSync(path.join(tmp, 'blind', 'run-2', 'clinic-api')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'answer-key.json')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'probes')) && !/seeded|bug-key/i.test(fs.readFileSync(path.join(tmp, 'blind', 'run-1', 'PROMPT.txt'), 'utf8')), 'bench-prepare.mjs makes blind copies (no answer key, no probes, neutral prompt)', bp.stderr);
   ok(node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(kit, 'bench', 'tmp-out')]).status === 1, 'bench-prepare.mjs refuses to write inside the kit repo');
+  const altFix = path.join(tmp, 'alt-fixtures');
+  fs.mkdirSync(path.join(altFix, 'repo'), { recursive: true });
+  fs.writeFileSync(path.join(altFix, 'repo', 'x.mjs'), 'x\n');
+  fs.writeFileSync(path.join(altFix, 'answer-key.json'), '{}\n');
+  fs.mkdirSync(path.join(altFix, 'probes'));
+  fs.writeFileSync(path.join(altFix, 'probes', 'p.mjs'), 'process.exit(1)\n');
+  const altOut = path.join(tmp, 'blind-alt');
+  const bp2 = node([path.join(kit, 'tools/bench-prepare.mjs'), altOut, '--runs', '1', '--fixtures', altFix]);
+  ok(bp2.status === 0 && fs.existsSync(path.join(altOut, 'run-1', 'repo', 'x.mjs')) && !fs.existsSync(path.join(altOut, 'run-1', 'answer-key.json')) && !fs.existsSync(path.join(altOut, 'run-1', 'probes')), 'bench-prepare.mjs --fixtures copies a chosen fixture and still refuses the key and probes', bp2.stderr);
   // fail closed: anything not positively verified is NOT READY, unless the person opts out for that exact reason
   const fz = (extra) => node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws'), ...extra]);
   const off = fz(['--offline']);
@@ -169,8 +178,9 @@ try {
   // 4. a perfect audit: findings built from the key, validated, swept, scored
   const fnd = key.bugs.map((b, i) => {
     const n = String(i + 1).padStart(3, '0');
-    const f = b.files[0];
-    return `### FND-${n} | ${b.summary.slice(0, 70)}\n- status: confirmed\n- severity: ${b.severity}\n- repo: ${/api_copy|desk/.test(f) ? 'clinic-desk' : 'clinic-api'}\n- class: ${b.class.split(' ')[0]}\n- where: ${f}:1\n- evidence: ${b.summary} (${b.files.join(', ')}; ${b.keywords.join(' ')})\n- repro: ${b.repro}\n- root-cause: ${b.summary}\n`;
+    const f = (b.where.files || ['x.mjs'])[0];
+    const symbols = (b.where.symbols || []).join(' ');
+    return `### FND-${n} | ${b.summary.slice(0, 70)}\n- status: confirmed\n- severity: ${b.severity}\n- repo: ${/api_copy|desk/.test(f) ? 'clinic-desk' : 'clinic-api'}\n- class: ${(b.class || 'bug').split(' ')[0]}\n- where: ${f}:1\n- evidence: ${b.summary} (${(b.where.files || []).join(', ')}; ${symbols})\n- repro: ${b.repro}\n- root-cause: ${b.summary}\n`;
   }).join('\n');
   const fpath = path.join(base, '.audit', 'findings.md');
   fs.writeFileSync(fpath, '# Findings\n\n' + fnd);
@@ -294,10 +304,45 @@ try {
   ok(gate2.status === 1, 'scorer: --min-confirmed fails a report with fewer confirmed findings');
   // one block that names every bug is a name-dump, not an 8/8 audit
   const mega = path.join(tmp, 'mega.md');
-  const allKey = key.bugs.map((b) => `${b.files.join(' ')} ${b.keywords.join(' ')} ${b.summary}`).join('\n');
-  fs.writeFileSync(mega, '# Findings\n\n### FND-001 | Everything\n- status: confirmed\n- where: ' + key.bugs[0].files[0] + ':1\n- evidence: ' + allKey + '\n- repro: see above\n');
+  const allKey = key.bugs.map((b) => `${(b.where.files || []).join(' ')} ${(b.where.symbols || []).join(' ')} ${b.summary}`).join('\n');
+  fs.writeFileSync(mega, '# Findings\n\n### FND-001 | Everything\n- status: confirmed\n- where: ' + (key.bugs[0].where.files || ['x.mjs'])[0] + ':1\n- evidence: ' + allKey + '\n- repro: see above\n');
   const sMega = JSON.parse(node([path.join(kit, 'tools/score.mjs'), mega, '--json']).stdout);
   ok(sMega.found === 0 && sMega.dumps === 1, 'scorer: one block naming every bug scores 0 (name-dump, not 8/8)', JSON.stringify({ found: sMega.found, dumps: sMega.dumps }));
+  // the scorer must agree with the hand labels on every report and every bug
+  const labels = JSON.parse(fs.readFileSync(path.join(kit, 'bench', 'labelled', 'labels.json'), 'utf8')).reports;
+  for (const [report, want] of Object.entries(labels)) {
+    const s = JSON.parse(node([path.join(kit, 'tools/score.mjs'), path.join(kit, 'bench', 'labelled', report + '.md'), '--json']).stdout);
+    for (const b of key.bugs) {
+      const ids = want[b.id] || [];
+      const got = (s.detail.bugs[b.id]?.by || []).map((x) => x.split('(')[0]);
+      const found = s.detail.bugs[b.id]?.state !== 'MISSED';
+      ok(found === (ids.length > 0) && got.every((id) => ids.includes(id)), `scorer: ${report} ${b.id} matches the hand labels`, JSON.stringify({ found, want: ids, got }));
+    }
+  }
+  // every neutral probe is red on the fixture
+  const neutralIds = key.neutral.map((n) => ((n.repro || '').match(/\.audit\/probes\/(N\d+)\.mjs/) || [])[1]).filter(Boolean);
+  const neutralGreen = neutralIds.filter((id) => probe(base, id) !== 1);
+  ok(neutralIds.length >= 10 && !neutralGreen.length, `all ${neutralIds.length} neutral probes are red on the fixture`, `green: ${neutralGreen.join(', ')}`);
+  // --verify-repros: a real probe is proven, an always-fail and an always-pass probe are rejected
+  const reproWs = workspace('repro', { init: false });
+  fs.writeFileSync(path.join(reproWs, '.audit', 'probes', 'always-fail.mjs'), 'process.exit(1)\n');
+  fs.writeFileSync(path.join(reproWs, '.audit', 'probes', 'always-pass.mjs'), 'process.exit(0)\n');
+  const b1 = key.bugs.find((b) => b.id === 'B1');
+  const reproReport = (cmd) => '# Findings\n\n### FND-001 | ' + b1.summary + '\n- status: confirmed\n- where: ' + b1.where.files[0] + ':1\n- evidence: ' + b1.summary + '\n- repro: ' + cmd + '\n';
+  const goodRepro = path.join(tmp, 'repro-good.md'); fs.writeFileSync(goodRepro, reproReport(b1.repro));
+  const failRepro = path.join(tmp, 'repro-fail.md'); fs.writeFileSync(failRepro, reproReport('node .audit/probes/always-fail.mjs'));
+  const passRepro = path.join(tmp, 'repro-pass.md'); fs.writeFileSync(passRepro, reproReport('node .audit/probes/always-pass.mjs'));
+  const good = JSON.parse(node([path.join(kit, 'tools/score.mjs'), goodRepro, '--verify-repros', reproWs, '--json']).stdout);
+  const badFail = JSON.parse(node([path.join(kit, 'tools/score.mjs'), failRepro, '--verify-repros', reproWs, '--json']).stdout);
+  const badPass = JSON.parse(node([path.join(kit, 'tools/score.mjs'), passRepro, '--verify-repros', reproWs, '--json']).stdout);
+  ok(good.proven === 1, 'scorer --verify-repros counts a good probe', JSON.stringify({ proven: good.proven, detail: good.detail?.repro }));
+  ok(badFail.proven === 0 && badPass.proven === 0, 'scorer --verify-repros rejects a probe that always fails and one that always passes', JSON.stringify({ fail: badFail.proven, pass: badPass.proven }));
+  ok(probe(reproWs, 'B1') === 1 && fs.existsSync(path.join(reproWs, '.audit', 'probes', 'B1.mjs')), 'scorer --verify-repros leaves the original workspace unchanged');
+  // a different registerDoctor problem must not credit B6
+  const reg = path.join(tmp, 'reg.md');
+  fs.writeFileSync(reg, '# Findings\n\n### FND-001 | registerDoctor overwrites an existing uid\n- status: confirmed\n- where: clinic-api/src/doctors.mjs:7\n- evidence: re-registering the same uid wipes units and milestones\n- repro: node .audit/probes/N6.mjs\n');
+  const sReg = JSON.parse(node([path.join(kit, 'tools/score.mjs'), reg, '--json']).stdout);
+  ok(sReg.detail.bugs.B6.state === 'MISSED', 'scorer: another registerDoctor problem does not credit B6', JSON.stringify({ by: sReg.detail.bugs.B6.by }));
   // aggregate score outputs per arm, and fail if any single run misses the bar
   const resDir = path.join(tmp, 'results');
   for (const [rel, obj] of [['A/1.json', s1], ['A/2.json', s1], ['B/1.json', s2]]) {
