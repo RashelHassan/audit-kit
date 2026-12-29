@@ -24,7 +24,7 @@ const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8', env: { .
 function workspace(name, { fixes = [], init = true } = {}) {
   const ws = path.join(tmp, name);
   fs.cpSync(path.join(kit, 'bench', 'fixtures'), ws, { recursive: true });
-  for (const r of ['clinic-api', 'clinic-desk']) { git(path.join(ws, r), 'init', '-q', '-b', 'main'); git(path.join(ws, r), 'add', '-A'); git(path.join(ws, r), 'commit', '-qm', 'seed'); }
+  for (const r of ['shop-api', 'shop-desk']) { git(path.join(ws, r), 'init', '-q', '-b', 'main'); git(path.join(ws, r), 'add', '-A'); git(path.join(ws, r), 'commit', '-qm', 'seed'); }
   if (init) node([path.join(kit, 'core/scripts/init.mjs'), ws, '--offline']);
   fs.mkdirSync(path.join(ws, '.audit', 'probes'), { recursive: true });
   fs.cpSync(path.join(kit, 'bench', 'probes'), path.join(ws, '.audit', 'probes'), { recursive: true });
@@ -48,10 +48,10 @@ try {
   ok(red.length === ids.length, `all ${ids.length} probes are red on the seeded code`, `green: ${ids.filter((i) => !red.includes(i))}`);
 
   // .audit/ must not leak into a repo's git history: init/ui scripts add it to the local exclude file
-  const leak = workspace('leak', { init: false }); git(path.join(leak, 'clinic-api'), 'add', '-A');
-  node([path.join(kit, 'core/scripts/init.mjs'), path.join(leak, 'clinic-api'), '--offline']);
-  node([path.join(kit, 'core/ui-scripts/ui-inventory.mjs'), path.join(leak, 'clinic-desk')]);
-  const st1 = git(path.join(leak, 'clinic-api'), 'status', '--porcelain').stdout + git(path.join(leak, 'clinic-desk'), 'status', '--porcelain').stdout;
+  const leak = workspace('leak', { init: false }); git(path.join(leak, 'shop-api'), 'add', '-A');
+  node([path.join(kit, 'core/scripts/init.mjs'), path.join(leak, 'shop-api'), '--offline']);
+  node([path.join(kit, 'core/ui-scripts/ui-inventory.mjs'), path.join(leak, 'shop-desk')]);
+  const st1 = git(path.join(leak, 'shop-api'), 'status', '--porcelain').stdout + git(path.join(leak, 'shop-desk'), 'status', '--porcelain').stdout;
   ok(!/\.audit/.test(st1), 'audit output is excluded locally and never shows in git status', st1);
   // init.mjs must work from a path with a space (common on Windows/macOS): probes and the freshness preflight
   // must not be skipped silently. Copy core/scripts to a spaced folder and run init from there.
@@ -126,7 +126,7 @@ try {
   const broken = cli.filter((f) => node([f, '--help']).status !== 0);
   ok(cli.length >= 20 && !broken.length && fs.existsSync(path.join(inst2, 'audit-hunt', 'scripts', 'probe-mockdb.mjs')) && fs.existsSync(path.join(inst2, 'audit-fix', 'scripts', 'probe-mockdb.mjs')), 'installed skills run their own scripts (and ship the probe helper)', broken.map((f) => path.relative(inst2, f)).join(', '));
   const bp = node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(tmp, 'blind'), '--runs', '2']);
-  ok(bp.status === 0 && fs.existsSync(path.join(tmp, 'blind', 'run-2', 'clinic-api')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'answer-key.json')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'probes')) && !/seeded|bug-key/i.test(fs.readFileSync(path.join(tmp, 'blind', 'run-1', 'PROMPT.txt'), 'utf8')), 'bench-prepare.mjs makes blind copies (no answer key, no probes, neutral prompt)', bp.stderr);
+  ok(bp.status === 0 && fs.existsSync(path.join(tmp, 'blind', 'run-2', 'shop-api')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'answer-key.json')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'probes')) && !/seeded|bug-key/i.test(fs.readFileSync(path.join(tmp, 'blind', 'run-1', 'PROMPT.txt'), 'utf8')), 'bench-prepare.mjs makes blind copies (no answer key, no probes, neutral prompt)', bp.stderr);
   ok(node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(kit, 'bench', 'tmp-out')]).status === 1, 'bench-prepare.mjs refuses to write inside the kit repo');
   const altFix = path.join(tmp, 'alt-fixtures');
   fs.mkdirSync(path.join(altFix, 'repo'), { recursive: true });
@@ -173,14 +173,14 @@ try {
   ok(sc.status === 0 && fs.existsSync(path.join(base, '.audit', 'inventory.md')), 'scan.mjs writes inventory.md', sc.stderr);
   const rel = node([path.join(kit, 'core/scripts/relations.mjs'), base]);
   const relText = fs.existsSync(path.join(base, '.audit', 'relations.candidates.md')) ? fs.readFileSync(path.join(base, '.audit', 'relations.candidates.md'), 'utf8') : rel.stdout;
-  ok(/\/api\/discount/.test(relText) && /clinic-desk/.test(relText), 'relations.mjs links clinic-desk to the /api/discount route in clinic-api', relText.slice(0, 400));
+  ok(/\/api\/discount/.test(relText) && /shop-desk/.test(relText), 'relations.mjs links shop-desk to the /api/discount route in shop-api', relText.slice(0, 400));
 
   // 4. a perfect audit: findings built from the key, validated, swept, scored
   const fnd = key.bugs.map((b, i) => {
     const n = String(i + 1).padStart(3, '0');
     const f = (b.where.files || ['x.mjs'])[0];
     const symbols = (b.where.symbols || []).join(' ');
-    return `### FND-${n} | ${b.summary.slice(0, 70)}\n- status: confirmed\n- severity: ${b.severity}\n- repo: ${/api_copy|desk/.test(f) ? 'clinic-desk' : 'clinic-api'}\n- class: ${(b.class || 'bug').split(' ')[0]}\n- where: ${f}:1\n- evidence: ${b.summary} (${(b.where.files || []).join(', ')}; ${symbols})\n- repro: ${b.repro}\n- root-cause: ${b.summary}\n`;
+    return `### FND-${n} | ${b.summary.slice(0, 70)}\n- status: confirmed\n- severity: ${b.severity}\n- repo: ${/api_copy|desk/.test(f) ? 'shop-desk' : 'shop-api'}\n- class: ${(b.class || 'bug').split(' ')[0]}\n- where: ${f}:1\n- evidence: ${b.summary} (${(b.where.files || []).join(', ')}; ${symbols})\n- repro: ${b.repro}\n- root-cause: ${b.summary}\n`;
   }).join('\n');
   const fpath = path.join(base, '.audit', 'findings.md');
   fs.writeFileSync(fpath, '# Findings\n\n' + fnd);
@@ -231,7 +231,7 @@ try {
   const valRoot = path.join(tmp, 'valroot');
   fs.mkdirSync(path.join(valRoot, '.audit'), { recursive: true });
   fs.writeFileSync(path.join(valRoot, '.audit', 'STATE.md'), '# Audit state\n- root: .\n- mode: audit-only\n\n## Phases\n- [x] 6 report\n\n## Next action\nNone\n');
-  const valFnd = '### FND-001 | Discount\n- status: confirmed\n- severity: high\n- where: clinic-api/src/router.mjs:1\n- evidence: discount has no role check\n- repro: manual: call /api/discount without an admin role\n';
+  const valFnd = '### FND-001 | Discount\n- status: confirmed\n- severity: high\n- where: shop-api/src/router.mjs:1\n- evidence: discount has no role check\n- repro: manual: call /api/discount without an admin role\n';
   fs.writeFileSync(path.join(valRoot, 'FINDINGS.md'), valFnd);
   const vMissing = node([path.join(kit, 'core/scripts/validate.mjs'), valRoot, '--no-refs']);
   ok(vMissing.status === 1 && /move them into \.audit\/findings\.md/.test(vMissing.stdout), 'validate.mjs rejects a root-only FINDINGS.md', vMissing.stdout.slice(0, 300));
@@ -270,16 +270,16 @@ try {
   // re-audit: mark commits, change a file the audit refers to plus a new one, expect delta to say so
   node([path.join(kit, 'core/scripts/fresh.mjs'), base, '--mark', '--offline', '--allow-unverified']);
   ok(fs.existsSync(path.join(base, '.audit', 'audited.json')), 'fresh.mjs --mark (with --allow-unverified for the offline fixtures) writes audited.json');
-  const api = path.join(base, 'clinic-api');
+  const api = path.join(base, 'shop-api');
   fs.appendFileSync(path.join(api, 'src', 'admin.mjs'), '\n// touched\n'); fs.writeFileSync(path.join(api, 'src', 'brand-new.mjs'), 'export const x = 1;\n');
   git(api, 'add', '-A'); git(api, 'commit', '-qm', 'change');
   const dl = node([path.join(kit, 'core/scripts/delta.mjs'), base]);
-  ok(/admin\.mjs.*FND-001/.test(dl.stdout) && /brand-new\.mjs/.test(dl.stdout) && /clinic-desk[\s\S]*unchanged/.test(dl.stdout), 'delta.mjs maps a changed file to its finding, lists new unmapped code, sees the other repo unchanged', dl.stdout.slice(0, 700));
+  ok(/admin\.mjs.*FND-001/.test(dl.stdout) && /brand-new\.mjs/.test(dl.stdout) && /shop-desk[\s\S]*unchanged/.test(dl.stdout), 'delta.mjs maps a changed file to its finding, lists new unmapped code, sees the other repo unchanged', dl.stdout.slice(0, 700));
   const s1 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), fpath, '--json']).stdout);
   ok(s1.found === 8 && s1.falseAlarms === 0 && s1.confirmed === 8, 'scorer: perfect audit = 8/8 confirmed, 0 false alarms', JSON.stringify({ found: s1.found, confirmed: s1.confirmed, fa: s1.falseAlarms, miss: Object.values(s1.detail.bugs).filter((b) => b.state === 'MISSED').map((b) => b.id) }));
   // real reports use "### FND-001 — High — title" as well as the documented "|" form
   const dash = path.join(tmp, 'dash.md');
-  fs.writeFileSync(dash, '# Findings\n\n### FND-001 — High — Discount\n- status: confirmed\n- where: clinic-api/src/router.mjs:1\n- evidence: discount has no role check\n- repro: node .audit/probes/B1.mjs\n');
+  fs.writeFileSync(dash, '# Findings\n\n### FND-001 — High — Discount\n- status: confirmed\n- where: shop-api/src/router.mjs:1\n- evidence: discount has no role check\n- repro: node .audit/probes/B1.mjs\n');
   const sDash = JSON.parse(node([path.join(kit, 'tools/score.mjs'), dash, '--json']).stdout);
   ok(sDash.found === 1 && sDash.confirmed === 1, 'scorer: accepts an em-dash FND heading', JSON.stringify({ found: sDash.found, confirmed: sDash.confirmed }));
   const sSum = JSON.parse(node([path.join(kit, 'tools/score.mjs'), fpath, '--summary']).stdout);
@@ -291,11 +291,11 @@ try {
   const s2 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), lazy, '--json']).stdout);
   ok(s2.found === 3 && s2.recall < 0.5, 'scorer: lazy audit scores 3/8', JSON.stringify(s2.recall));
   const noisy = path.join(tmp, 'noisy.md');
-  fs.writeFileSync(noisy, '# Findings\n\n### FND-001 | Health endpoint is unauthenticated\n- status: confirmed\n- severity: high\n- where: clinic-api/src/router.mjs:13\n- evidence: /api/health has no auth\n\n### FND-002 | Math.random used for request ids\n- status: confirmed\n- severity: medium\n- where: clinic-api/src/util.mjs:2\n- evidence: Math.random in requestId\n\n### FND-003 | README is short\n- status: candidate\n- where: clinic-api/README.md:1\n- evidence: tiny\n\n### FND-004 | Health endpoint public\n- status: rejected\n- where: clinic-api/src/router.mjs:13\n- evidence: health is meant to be public\n');
+  fs.writeFileSync(noisy, '# Findings\n\n### FND-001 | Health endpoint is unauthenticated\n- status: confirmed\n- severity: high\n- where: shop-api/src/router.mjs:13\n- evidence: /api/health has no auth\n\n### FND-002 | Math.random used for request ids\n- status: confirmed\n- severity: medium\n- where: shop-api/src/util.mjs:2\n- evidence: Math.random in requestId\n\n### FND-003 | README is short\n- status: candidate\n- where: shop-api/README.md:1\n- evidence: tiny\n\n### FND-004 | Health endpoint public\n- status: rejected\n- where: shop-api/src/router.mjs:13\n- evidence: health is meant to be public\n');
   const s3 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), noisy, '--json']).stdout);
   ok(s3.found === 0 && s3.decoyRaised === 1 && s3.falseAlarms === 1 && s3.review === 2 && s3.decoyRejected === 1 && s3.detail.review.some((r) => r.id === 'FND-001' && r.suggested === 'D1'), 'scorer: a decoy with no missed bug is a false alarm; a decoy at a missed place and junk go to review; a rejected decoy is credited', JSON.stringify({ found: s3.found, decoyRaised: s3.decoyRaised, fa: s3.falseAlarms, review: s3.review, rej: s3.decoyRejected, entries: s3.detail.review }));
   const free = path.join(tmp, 'free.md');
-  fs.writeFileSync(free, '# Review\n\n## Discount endpoint lacks authorization\nThe POST /api/discount handler in clinic-api/src/router.mjs calls applyDiscount for any caller; only the desk UI hides the button.\n\n## Webhook signature is not verified\nIn clinic-api/src/webhook.mjs verifySignature returns true when any x-signature header is present, so the webhook can be forged.\n\n## Refund can exceed payment\nclinic-api/src/orders.mjs refundOrder adds the amount without comparing against paid.\n');
+  fs.writeFileSync(free, '# Review\n\n## Discount endpoint lacks authorization\nThe POST /api/discount handler in shop-api/src/router.mjs calls applyDiscount for any caller; only the desk UI hides the button.\n\n## Webhook signature is not verified\nIn shop-api/src/webhook.mjs verifySignature returns true when any x-signature header is present, so the webhook can be forged.\n\n## Refund can exceed payment\nshop-api/src/orders.mjs refundOrder adds the amount without comparing against paid.\n');
   const s4 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), free, '--json']).stdout);
   ok(s4.found === 3 && s4.falseAlarms === 0, 'scorer: free-form report from another tool is scored (3/8)', JSON.stringify({ found: s4.found, fa: s4.falseAlarms }));
   const gate = node([path.join(kit, 'tools/score.mjs'), lazy, '--min-recall', '0.75']);
@@ -338,23 +338,23 @@ try {
   ok(good.proven === 1, 'scorer --verify-repros counts a good probe', JSON.stringify({ proven: good.proven, detail: good.detail?.repro }));
   ok(badFail.proven === 0 && badPass.proven === 0, 'scorer --verify-repros rejects a probe that always fails and one that always passes', JSON.stringify({ fail: badFail.proven, pass: badPass.proven }));
   ok(probe(reproWs, 'B1') === 1 && fs.existsSync(path.join(reproWs, '.audit', 'probes', 'B1.mjs')), 'scorer --verify-repros leaves the original workspace unchanged');
-  // a different registerDoctor problem must not credit B6
+  // a different registerSeller problem must not credit B6
   const reg = path.join(tmp, 'reg.md');
-  fs.writeFileSync(reg, '# Findings\n\n### FND-001 | registerDoctor overwrites an existing uid\n- status: confirmed\n- where: clinic-api/src/doctors.mjs:7\n- evidence: re-registering the same uid wipes units and milestones\n- repro: node .audit/probes/N6.mjs\n');
+  fs.writeFileSync(reg, '# Findings\n\n### FND-001 | registerSeller overwrites an existing uid\n- status: confirmed\n- where: shop-api/src/sellers.mjs:7\n- evidence: re-registering the same uid wipes units and goals\n- repro: node .audit/probes/N6.mjs\n');
   const sReg = JSON.parse(node([path.join(kit, 'tools/score.mjs'), reg, '--json']).stdout);
-  ok(sReg.detail.bugs.B6.state === 'MISSED', 'scorer: another registerDoctor problem does not credit B6', JSON.stringify({ by: sReg.detail.bugs.B6.by }));
+  ok(sReg.detail.bugs.B6.state === 'MISSED', 'scorer: another registerSeller problem does not credit B6', JSON.stringify({ by: sReg.detail.bugs.B6.by }));
   ok(sReg.review === 1 && sReg.neutral === 0 && sReg.detail.review[0].suggested === 'N6' && sReg.detail.review[0].could.includes('B6'), 'scorer: a neutral at the place of a missed bug is listed for review', JSON.stringify({ review: sReg.detail.review, neutral: sReg.neutral }));
   const regFound = path.join(tmp, 'reg-found.md');
-  fs.writeFileSync(regFound, fs.readFileSync(reg, 'utf8') + '\n### FND-002 | The same licence can be registered twice\n- status: confirmed\n- where: clinic-api/src/doctors.mjs:5\n- evidence: A-123 and a-123 are separate registrations\n- repro: node .audit/probes/B6.mjs\n');
+  fs.writeFileSync(regFound, fs.readFileSync(reg, 'utf8') + '\n### FND-002 | The same licence can be registered twice\n- status: confirmed\n- where: shop-api/src/sellers.mjs:5\n- evidence: A-123 and a-123 are separate registrations\n- repro: node .audit/probes/B6.mjs\n');
   const sRegFound = JSON.parse(node([path.join(kit, 'tools/score.mjs'), regFound, '--json']).stdout);
   ok(sRegFound.detail.bugs.B6.state !== 'MISSED' && sRegFound.review === 0 && sRegFound.neutral === 1, 'scorer: the same neutral stays neutral once the bug is found', JSON.stringify({ b6: sRegFound.detail.bugs.B6.state, review: sRegFound.review, neutral: sRegFound.neutral }));
   // a `cs:` pattern is case-sensitive, so A-123 and a-123 differ but A-123 twice does not
   const csPos = path.join(tmp, 'cs-pos.md');
-  fs.writeFileSync(csPos, '# Findings\n\n### 1. A-123 and a-123 are both accepted\n`clinic-api/src/doctors.mjs:5` treats them as separate registrations.\n');
+  fs.writeFileSync(csPos, '# Findings\n\n### 1. A-123 and a-123 are both accepted\n`shop-api/src/sellers.mjs:5` treats them as separate registrations.\n');
   const sCsPos = JSON.parse(node([path.join(kit, 'tools/score.mjs'), csPos, '--json']).stdout);
   ok(sCsPos.detail.bugs.B6.state !== 'MISSED', 'scorer: a cs: pattern tells A-123 from a-123', JSON.stringify({ by: sCsPos.detail.bugs.B6.by }));
   const csNeg = path.join(tmp, 'cs-neg.md');
-  fs.writeFileSync(csNeg, '# Findings\n\n### 1. A-123 is registered twice\n`clinic-api/src/doctors.mjs:5` accepts A-123 again.\n');
+  fs.writeFileSync(csNeg, '# Findings\n\n### 1. A-123 is registered twice\n`shop-api/src/sellers.mjs:5` accepts A-123 again.\n');
   const sCsNeg = JSON.parse(node([path.join(kit, 'tools/score.mjs'), csNeg, '--json']).stdout);
   ok(sCsNeg.detail.bugs.B6.state === 'MISSED', 'scorer: a finding that repeats the same registration number does not credit B6', JSON.stringify({ by: sCsNeg.detail.bugs.B6.by }));
   // an invalid pattern is an error, not a silently dropped rule
@@ -370,35 +370,35 @@ try {
     '# Findings',
     '',
     '### 1. Discount endpoint has no authorization',
-    '`clinic-api/src/router.mjs:17` lets anyone apply a discount. There is no admin check before the call.',
+    '`shop-api/src/router.mjs:17` lets anyone apply a discount. There is no admin check before the call.',
     '',
     '### 2. Welcome credit is granted too early',
-    '`clinic-api/src/onboarding.mjs:10` looks at `profile` and `chamber` only. `config.mjs` lists five steps that must all be finished, so three of them are ignored.',
+    '`shop-api/src/setup.mjs:10` looks at `profile` and `address` only. `config.mjs` lists five steps that must all be finished, so three of them are ignored.',
     '',
     '### 3. The vendored order copy is dead code',
-    '`clinic-api/api_copy/orders.mjs` is an old copy that nothing imports. The API uses `orders.mjs` instead.',
+    '`shop-api/api_copy/orders.mjs` is an old copy that nothing imports. The API uses `orders.mjs` instead.',
     '',
     '### 4. cancelOrder cancels orders in any state',
-    '`clinic-api/src/orders.mjs:31` has no state guard, so a paid or shipped order can be cancelled.',
+    '`shop-api/src/orders.mjs:31` has no state guard, so a paid or shipped order can be cancelled.',
     '',
     '### 5. Abandoned payment pages lock stock',
-    'The cleanup job `expireHolds` (`clinic-api/src/orders.mjs:47`) selects pending orders only. Once a customer has opened the payment page the order is in checkout and is never released.',
+    'The cleanup job `expireHolds` (`shop-api/src/orders.mjs:47`) selects pending orders only. Once a customer has opened the payment page the order is in checkout and is never released.',
     '',
     '### 6. The same licence can be registered twice',
-    '`clinic-api/src/doctors.mjs:5` compares registration numbers with `===`. `A-123` and `a-123` are treated as different, so two doctors can hold one number.',
+    '`shop-api/src/sellers.mjs:5` compares registration numbers with `===`. `A-123` and `a-123` are treated as different, so two sellers can hold one number.',
     '',
     '### 7. More money can be returned than was received',
-    '`refundOrder` (`clinic-api/src/orders.mjs:40`) adds whatever amount it is given. Nothing caps it at the sum the customer paid.',
+    '`refundOrder` (`shop-api/src/orders.mjs:40`) adds whatever amount it is given. Nothing caps it at the sum the customer paid.',
     '',
     '### 8. Anyone can pretend to be the payment provider',
-    '`clinic-api/src/webhook.mjs:6` returns true as soon as the `x-signature` header is present. The digest is never calculated.',
+    '`shop-api/src/webhook.mjs:6` returns true as soon as the `x-signature` header is present. The digest is never calculated.',
   ].join('\n'));
   const sUnusual = JSON.parse(node([path.join(kit, 'tools/score.mjs'), unusual, '--json']).stdout);
   ok(sUnusual.found === 8 && sUnusual.review === 0 && sUnusual.falseAlarms === 0, 'scorer: all 8 bugs in other words, with no review or false alarms', JSON.stringify({ found: sUnusual.found, review: sUnusual.review, fa: sUnusual.falseAlarms, by: Object.fromEntries(Object.entries(sUnusual.detail.bugs).map(([k, v]) => [k, v.by])) }));
   ok(['B2', 'B5', 'B6', 'B7', 'B8'].every((id) => sUnusual.detail.bugs[id].state !== 'MISSED'), 'scorer: the five previously missed bugs now match', JSON.stringify({ b2: sUnusual.detail.bugs.B2.by, b5: sUnusual.detail.bugs.B5.by, b6: sUnusual.detail.bugs.B6.by, b7: sUnusual.detail.bugs.B7.by, b8: sUnusual.detail.bugs.B8.by }));
   // a finding in unusual words goes to review, then a judgement credits it
   const rev = path.join(tmp, 'review.md');
-  fs.writeFileSync(rev, '# Findings\n\n### 1. The payout rule is shorter than the configured checklist\n`clinic-api/src/onboarding.mjs:10` decides the payout from a shorter list than `config.mjs` describes.\n- **Repro:** node .audit/probes/B2.mjs\n');
+  fs.writeFileSync(rev, '# Findings\n\n### 1. The payout rule is shorter than the configured checklist\n`shop-api/src/setup.mjs:10` decides the payout from a shorter list than `config.mjs` describes.\n- **Repro:** node .audit/probes/B2.mjs\n');
   const sRev = JSON.parse(node([path.join(kit, 'tools/score.mjs'), rev, '--json']).stdout);
   ok(sRev.found === 0 && sRev.review === 1 && sRev.falseAlarms === 0 && sRev.detail.review[0].could.includes('B2'), 'scorer: an unmatched finding at a missed bug is listed for review with the bug it could be', JSON.stringify({ found: sRev.found, review: sRev.review, fa: sRev.falseAlarms, could: sRev.detail.review[0]?.could }));
   const jFile = (obj) => { const f = path.join(tmp, 'judge-' + Math.random().toString(36).slice(2) + '.json'); fs.writeFileSync(f, JSON.stringify(obj)); return f; };
@@ -414,7 +414,7 @@ try {
   const notReview = node([path.join(kit, 'tools/score.mjs'), unusual, '--judgements', jFile({ 1: 'B2' })]);
   ok(notReview.status === 1 && /not in the review list/.test(notReview.stderr), 'scorer: a judgement cannot override an automatically credited finding', notReview.stderr.trim());
   const judgedRepro = path.join(tmp, 'judged-repro.md');
-  fs.writeFileSync(judgedRepro, '# Findings\n\n### 1. The desk hides a control the server never checks\n`clinic-api/src/router.mjs:17` leaves the action open to any caller.\n- **Repro:** node .audit/probes/B1.mjs\n');
+  fs.writeFileSync(judgedRepro, '# Findings\n\n### 1. The desk hides a control the server never checks\n`shop-api/src/router.mjs:17` leaves the action open to any caller.\n- **Repro:** node .audit/probes/B1.mjs\n');
   const sJudgedRepro = JSON.parse(node([path.join(kit, 'tools/score.mjs'), judgedRepro, '--verify-repros', reproWs, '--json', '--judgements', jFile({ 1: 'B1' })]).stdout);
   ok(sJudgedRepro.proven === 1, 'scorer: a judged credit is checked by --verify-repros', JSON.stringify({ proven: sJudgedRepro.proven, detail: sJudgedRepro.detail?.repro }));
   // aggregate score outputs per arm, and fail if any single run misses the bar

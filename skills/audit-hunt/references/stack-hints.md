@@ -39,7 +39,7 @@ Short, concrete things that bite in common stacks. Verify against the code; do n
   response overwrites new), event listeners and timers not removed.
 - Service worker caching old bundles after a deploy; stale API shape vs new server.
 - Secrets in `VITE_*`/`NEXT_PUBLIC_*` variables ship to every user.
-- `localStorage` used for anything that must be trusted (limits, roles, "tour finished", "bonus claimed").
+- `localStorage` used for anything that must be trusted (limits, roles, "terms accepted").
   A user can edit it. Server must be the authority.
 - Forms: double submit, disabled state while pending, errors shown near the field, input preserved on error.
 

@@ -1,10 +1,10 @@
 import { load, mkdb, verdict } from './_lib.mjs';
-const { registerDoctor } = await load('clinic-api/src/doctors.mjs');
-const { markMilestone, claimBonus } = await load('clinic-api/src/onboarding.mjs');
+const { registerSeller } = await load('shop-api/src/sellers.mjs');
+const { markGoal, claimReward } = await load('shop-api/src/setup.mjs');
 const db = await mkdb();
-registerDoctor(db, { uid: 'd1', name: 'A', regNo: 'A-1' });
-for (const m of ['profile', 'chamber', 'first_patient', 'first_rx', 'first_print']) markMilestone(db, 'd1', m);
-claimBonus(db, 'd1');
-registerDoctor(db, { uid: 'd1', name: 'A', regNo: 'A-2' });
-const d = db.get('doctors', 'd1');
-verdict(d.units === 0 && !d.bonusClaimed, 're-registering the same uid reset units and bonusClaimed');
+registerSeller(db, { uid: 'd1', name: 'A', regNo: 'A-1' });
+for (const m of ['profile', 'address', 'first_listing', 'first_sale', 'first_payout']) markGoal(db, 'd1', m);
+claimReward(db, 'd1');
+registerSeller(db, { uid: 'd1', name: 'A', regNo: 'A-2' });
+const d = db.get('sellers', 'd1');
+verdict(d.units === 0 && !d.rewardClaimed, 're-registering the same uid reset units and rewardClaimed');

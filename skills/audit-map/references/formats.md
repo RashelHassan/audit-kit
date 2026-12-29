@@ -56,10 +56,10 @@ One block per verified link:
 
 ```
 ### REL-001 | repoA -> repoB | http
-- what: POST /api/quota/consume
+- what: POST /api/storage/reserve
 - provider: repoB path/to/handler.ts:120
 - consumer: repoA path/to/client.ts:44
-- contract: request {id, units}; response {balance}; errors 402 exhausted
+- contract: request {id, bytes}; response {remaining}; errors 413 full
 - drift-risk: types copied by hand in both repos
 ```
 
@@ -68,23 +68,23 @@ One block per verified link:
 ## workflows.md
 
 ```
-### WF-01 | Doctor finalises a prescription
-- actor: doctor (browser)
+### WF-01 | User uploads a file
+- actor: signed-in user (browser)
 - touches: repoA, repoB
-- data: prescriptions, quota ledger
-1. repoA src/ui/Pad.tsx:210  click Save
-2. repoA src/services/rx.ts:88  POST /api/quota/consume   (REL-001)
-3. repoB api/quota.ts:140  transaction: write ledger + marker
-4. repoA src/services/rx.ts:102  write prescription to the database
+- data: files, storage usage
+1. repoA src/ui/Upload.tsx:210  click Upload
+2. repoA src/services/files.ts:88  POST /api/storage/reserve   (REL-001)
+3. repoB api/storage.ts:140  transaction: add to usage + write reservation
+4. repoA src/services/files.ts:102  write the file record to the database
 - failure-points: network drop between 2 and 4; double click; offline
 ```
 
 ## invariants.md
 
 ```
-### INV-001 | A prescription exists only if one quota unit was consumed for it
-- enforced-at: firestore.rules:84 (rules); api/quota.ts:140 (server)
-- bypass-paths: direct client write; offline outbox replay; admin script
+### INV-001 | A file exists only if its size was added to the usage total once
+- enforced-at: database rules, line 84; api/storage.ts:140 (server)
+- bypass-paths: direct client write; replay of offline work; admin script
 - check: .audit/repro.txt entry INV-001   (or a test path)
 ```
 
@@ -95,8 +95,8 @@ A markdown table. One row per *coverage unit* (a workflow slice in one repo, or 
 ```
 | unit | repo | workflow | status | notes |
 |---|---|---|---|---|
-| quota consume API | repoB | WF-01 | covered | FND-003, FND-004 |
-| offline outbox replay | repoA | WF-01 | uncovered | |
+| storage reserve API | repoB | WF-01 | covered | FND-003, FND-004 |
+| replay of offline work | repoA | WF-01 | uncovered | |
 ```
 
 `status` is one of: `uncovered`, `hunting`, `covered`, `out-of-scope`.
@@ -110,9 +110,9 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 - status: candidate        # candidate | confirmed | needs-validation | rejected | fixed | wontfix
 - severity: high           # critical | high | medium | low | info   (required once confirmed)
 - repo: repoB
-- class: quota             # one bug class from the hunt checklist
-- where: api/quota.ts:140     # path:line of the code; validate.mjs checks the file and line exist (an error once confirmed)
-- preconditions: who can trigger it and what must already be true (e.g. any signed-in doctor; needs 2 of 5 milestones done)
+- class: limits            # one bug class from the hunt checklist
+- where: api/storage.ts:140   # path:line of the code; validate.mjs checks the file and line exist (an error once confirmed)
+- preconditions: who can trigger it and what must already be true (e.g. any signed-in user; needs edit access to one shared folder)
 - workflow: WF-01
 - invariant: INV-001
 - evidence: what you read or ran, with file:line. Quote the exact lines.
@@ -150,7 +150,7 @@ One line per finding or invariant, `ID | working directory relative to root | co
 Convention: **the command exits non-zero while the bug exists and zero once it is fixed.**
 
 ```
-FND-001 | repoB | bun test tests/quota.test.ts -t "double consume"
+FND-001 | repoB | bun test tests/storage.test.ts -t "double reserve"
 INV-001 | repoB | node .audit/probes/inv-001.mjs
 ```
 
@@ -176,7 +176,7 @@ A manual repro cannot catch a regression, so prefer a probe whenever the logic c
 
 ```
 ### FIX-001 | FND-001 | 2026-11-30
-- files: api/quota.ts, tests/quota.test.ts
+- files: api/storage.ts, tests/storage.test.ts
 - change: one line
 - callers re-checked: output of impact.mjs, with the result for each neighbour
 - tests run: command and result (before: red, after: green, neighbours: green)

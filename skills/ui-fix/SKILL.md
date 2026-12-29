@@ -40,7 +40,7 @@ the product's own tokens and components, is checked rendered, and is recorded.
    - Motion: transitions on named properties only, short (about 150 to 250 ms), one easing.
 3. **Check it rendered**: re-run `shoot.mjs` for the affected routes (and the states in the finding).
    Open before and after screenshots side by side. Check **light and dark, 375 and 1440**, and the
-   Bengali/long-text case if the product has other scripts. In no-vision mode, use gates and computed
+   long-text case if the product has other scripts. In no-vision mode, use gates and computed
    values, and ask the person to confirm the picture.
 4. **Check nothing else moved**: for a shared component or token, capture 3 other screens that use
    it. Run the repo's tests, typecheck and build, compare with the baseline. Re-run

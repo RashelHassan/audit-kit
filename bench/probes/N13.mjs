@@ -1,5 +1,5 @@
 import { load, verdict } from './_lib.mjs';
-const { createStore } = await load('clinic-api/src/store.mjs');
+const { createStore } = await load('shop-api/src/store.mjs');
 const db = createStore();
 db.put('t', 'x', { v: 1 });
 const a = db.get('t', 'x');

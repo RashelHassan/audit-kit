@@ -18,7 +18,7 @@ const read = (n) => { try { return fs.readFileSync(path.join(dir, n), 'utf8').re
 const repoRoots = (() => { try { return [root, ...findRepos(root, 3)]; } catch { return [root]; } })();
 const lineCache = new Map();
 const resolveFile = (rel, base = null) => { for (const b of [...(base ? [base] : []), ...repoRoots]) { const f = path.resolve(b, rel); if (fs.existsSync(f) && fs.statSync(f).isFile()) return f; } return null; };
-// A bare file name ("_quotaStore.ts:486") is accepted when exactly one tracked file has that name; zero or several is reported.
+// A bare file name ("storage.ts:140") is accepted when exactly one tracked file has that name; zero or several is reported.
 let nameIndex = null;
 const byName = (name) => {
   if (!nameIndex) { nameIndex = new Map(); for (const r of repoRoots) { let out = ''; try { out = spawnSync('git', ['ls-files'], { cwd: r, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || ''; } catch { /* not a repo */ } for (const f of out.split('\n').filter(Boolean)) { const n = path.basename(f); if (!nameIndex.has(n)) nameIndex.set(n, []); nameIndex.get(n).push(path.resolve(r, f)); } } }
@@ -31,7 +31,7 @@ function checkRefs(text) {
   const bad = []; if (!text) return bad;
   for (const m of text.matchAll(REF_RE)) {
     const [, rel, a, b] = m; let f = resolveFile(rel); let pool = null;
-    if (!f) { // a bare name or a path missing its prefix ("types/quota.ts"): match tracked files by suffix; several matches are fine when the line fits one of them
+    if (!f) { // a bare name or a path missing its prefix ("types/storage.ts"): match tracked files by suffix; several matches are fine when the line fits one of them
       const hits = byName(path.basename(rel)).filter((h) => h.split(path.sep).join('/').endsWith('/' + rel));
       if (hits.length === 1) f = hits[0]; else if (hits.length > 1) pool = hits;
     }

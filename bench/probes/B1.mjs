@@ -1,6 +1,6 @@
 import { load, mkdb, verdict } from './_lib.mjs';
-const { route } = await load('clinic-api/src/router.mjs');
-const { createOrder } = await load('clinic-api/src/orders.mjs');
+const { route } = await load('shop-api/src/router.mjs');
+const { createOrder } = await load('shop-api/src/orders.mjs');
 const db = await mkdb();
 createOrder(db, { id: 'o1', uid: 'u1', lines: [{ price: 100, qty: 1 }] });
 const before = db.get('orders', 'o1').total;

@@ -11,7 +11,7 @@ first. Use `shoot.mjs --actions actions.json` to reach them.
 | Loading | Slow network (throttle) or an action that waits | Skeleton or spinner appears fast; layout does not jump; can be cancelled if long |
 | Filled / typical | Normal data | The reference look |
 | Many items | 100+ rows, long lists | Pagination/virtualisation; scroll position kept; counts correct |
-| Long content | Very long names, titles, Bengali/Arabic words, no spaces | No clipping, overflow or overlap; wraps or truncates with a tooltip/full view |
+| Long content | Very long names and titles, long words in each script, no spaces | No clipping, overflow or overlap; wraps or truncates with a tooltip/full view |
 | Error | Block the API, wrong input, 500 | Says what happened and how to fix it; input kept; retry works |
 | Offline | `--offline`, or disable the network | Clear offline indicator; what still works is obvious; queued work visible; no false "saved" |
 | Permission / expired session | Logged out, wrong role | Clear message and a way forward, not a blank screen |
@@ -22,7 +22,7 @@ first. Use `shoot.mjs --actions actions.json` to reach them.
 
 ```json
 [
-  { "name": "empty-state", "route": "/patients", "width": 375, "scheme": "light",
+  { "name": "empty-state", "route": "/items", "width": 375, "scheme": "light",
     "steps": [ { "wait": 500 } ] },
   { "name": "form-error", "route": "/new", "width": 375, "scheme": "light",
     "steps": [ { "click": "text=Save" }, { "wait": 400 } ] },

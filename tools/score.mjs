@@ -215,7 +215,7 @@ function affinity(item, bug) {
 }
 /** cancelOrder -> cancel, refundOrder -> refund, startCheckoutOld -> start checkout. */
 const topicOf = (s) => s
-  .replace(/(Order|Doctor|Bonus|Holds|Signature|Payment|Webhook|Discount)$/i, '')
+  .replace(/(Order|Seller|Reward|Holds|Signature|Payment|Webhook|Discount)$/i, '')
   .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
   .toLowerCase().trim();
 /** A second bug is credited only when the title itself is about it. */

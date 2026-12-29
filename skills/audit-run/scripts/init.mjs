@@ -46,7 +46,7 @@ if (!args.offline) {
   else {
     const r = spawnSync(process.execPath, [fresh, root, '--write'], { encoding: 'utf8' });
     console.log('\n' + (r.stdout || r.stderr || '').trim());
-    if (r.status === 2) console.log('\n!! Bring the repos up to date (steps above) and re-run fresh.mjs before auditing. Audited the wrong code once already.');
+    if (r.status === 2) console.log('\n!! Bring the repos up to date (steps above) and re-run fresh.mjs before auditing. An audit of old code reports bugs that are already fixed.');
   }
 }
 console.log(`\n.audit ready at ${dir}\nNext: node scan.mjs ${root}`);

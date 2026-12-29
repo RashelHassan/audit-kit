@@ -42,6 +42,8 @@ fails when the only report is at the root, so an audit cannot end with an unchec
 - Fail closed: a check that did not run is `NOT RUN`, never `PASS`; a missing tool or a timeout is a
   failure to verify, not a pass.
 - Keep functions small and the style plain: no framework, no clever abstractions.
+- Keep the kit project-neutral: examples in `core/`, `skills/` and `README.md` never name a real project, and
+  never describe the `bench/` fixture or its bugs.
 
 ## Benchmark
 

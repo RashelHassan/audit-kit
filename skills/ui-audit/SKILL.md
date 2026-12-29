@@ -35,7 +35,7 @@ Write `ui/state.md` with, one line each:
 - **Seeing**: can you view images? If **no** (text-only model), you are in **no-vision mode**: rely on
   `ui-gates.md`, the inventory, and DOM/computed-style facts; ask the person to open the screenshots
   listed in `ui-gates.md` and describe or paste back what looks wrong; mark everything unseen `not-seen`.
-- **Languages and scripts** shown to users (for example Bengali + English) and whether RTL is needed.
+- **Languages and scripts** shown to users (for example Arabic + English) and whether RTL is needed.
 
 ## Phase 1. Inventory the code
 
@@ -91,7 +91,7 @@ A static review cannot say whether the app works for a person. For each core tas
 2. Count steps and moments of doubt: where would a first-time user hesitate, misclick, or not know
    what happened? Note every control that produces **no visible change**.
 3. Do it again with the **keyboard only**, then at **375 px**, then with **long text** (long names,
-   long Bengali words), then **offline**.
+   long words in each script), then **offline**.
 4. Try to break it: empty submit, wrong input, back button, reload mid-task, double click.
 Write each friction point down with the exact steps.
 

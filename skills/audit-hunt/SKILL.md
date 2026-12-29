@@ -54,7 +54,7 @@ scratch and try to **disprove** the claim. `references/verifier-prompt.md` is a 
    database). Use `repro: manual: <steps>` only when it truly needs a live service or console, and
    never for a `high`/`critical` finding you could probe: validate warns, and a manual repro cannot catch a regression.
 5. Decide the verdict:
-   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity` and `preconditions` (who can trigger it, what must already be true: "any signed-in doctor", "needs admin", "only on a legacy account"). A bug nobody can reach is not high.
+   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity` and `preconditions` (who can trigger it, what must already be true: "any signed-in user", "needs admin", "only on a legacy account"). A bug nobody can reach is not high.
    - `needs-validation`: depends on something outside the code (live config, database state, a
      deployed rule). Write in `verdict-note` exactly what must be checked and where.
      Also fill `needs-check`: the one fact only the owner can verify and where to look. The report lists these under "Only you can check".

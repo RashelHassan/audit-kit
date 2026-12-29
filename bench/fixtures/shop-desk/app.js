@@ -8,6 +8,6 @@ const post = (path, body) => fetch(API + path, { method: 'POST', body: JSON.stri
 
 document.getElementById('discount').onclick = () => post('/api/discount', { orderId: currentOrder(), percent: 10 });
 document.getElementById('cancel').onclick = () => post('/api/orders/cancel', { orderId: currentOrder() });
-document.getElementById('claim').onclick = () => post('/api/onboarding/claim', {});
+document.getElementById('claim').onclick = () => post('/api/setup/claim', {});
 
 function currentOrder() { return new URLSearchParams(location.search).get('order'); }

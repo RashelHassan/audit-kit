@@ -45,7 +45,7 @@ Write `ui/state.md` with, one line each:
 - **Seeing**: can you view images? If **no** (text-only model), you are in **no-vision mode**: rely on
   `ui-gates.md`, the inventory, and DOM/computed-style facts; ask the person to open the screenshots
   listed in `ui-gates.md` and describe or paste back what looks wrong; mark everything unseen `not-seen`.
-- **Languages and scripts** shown to users (for example Bengali + English) and whether RTL is needed.
+- **Languages and scripts** shown to users (for example Arabic + English) and whether RTL is needed.
 
 ## Phase 1. Inventory the code
 
@@ -101,7 +101,7 @@ A static review cannot say whether the app works for a person. For each core tas
 2. Count steps and moments of doubt: where would a first-time user hesitate, misclick, or not know
    what happened? Note every control that produces **no visible change**.
 3. Do it again with the **keyboard only**, then at **375 px**, then with **long text** (long names,
-   long Bengali words), then **offline**.
+   long words in each script), then **offline**.
 4. Try to break it: empty submit, wrong input, back button, reload mid-task, double click.
 Write each friction point down with the exact steps.
 
@@ -189,7 +189,7 @@ the product's own tokens and components, is checked rendered, and is recorded.
    - Motion: transitions on named properties only, short (about 150 to 250 ms), one easing.
 3. **Check it rendered**: re-run `shoot.mjs` for the affected routes (and the states in the finding).
    Open before and after screenshots side by side. Check **light and dark, 375 and 1440**, and the
-   Bengali/long-text case if the product has other scripts. In no-vision mode, use gates and computed
+   long-text case if the product has other scripts. In no-vision mode, use gates and computed
    values, and ask the person to confirm the picture.
 4. **Check nothing else moved**: for a shared component or token, capture 3 other screens that use
    it. Run the repo's tests, typecheck and build, compare with the baseline. Re-run
@@ -327,7 +327,7 @@ first. Use `shoot.mjs --actions actions.json` to reach them.
 | Loading | Slow network (throttle) or an action that waits | Skeleton or spinner appears fast; layout does not jump; can be cancelled if long |
 | Filled / typical | Normal data | The reference look |
 | Many items | 100+ rows, long lists | Pagination/virtualisation; scroll position kept; counts correct |
-| Long content | Very long names, titles, Bengali/Arabic words, no spaces | No clipping, overflow or overlap; wraps or truncates with a tooltip/full view |
+| Long content | Very long names and titles, long words in each script, no spaces | No clipping, overflow or overlap; wraps or truncates with a tooltip/full view |
 | Error | Block the API, wrong input, 500 | Says what happened and how to fix it; input kept; retry works |
 | Offline | `--offline`, or disable the network | Clear offline indicator; what still works is obvious; queued work visible; no false "saved" |
 | Permission / expired session | Logged out, wrong role | Clear message and a way forward, not a blank screen |
@@ -338,7 +338,7 @@ first. Use `shoot.mjs --actions actions.json` to reach them.
 
 ```json
 [
-  { "name": "empty-state", "route": "/patients", "width": 375, "scheme": "light",
+  { "name": "empty-state", "route": "/items", "width": 375, "scheme": "light",
     "steps": [ { "wait": 500 } ] },
   { "name": "form-error", "route": "/new", "width": 375, "scheme": "light",
     "steps": [ { "click": "text=Save" }, { "wait": 400 } ] },
@@ -375,8 +375,8 @@ when two scripts share a screen. Defaults tuned for English break these.
 
 ## Typography
 
-- **Font**: a font that really contains the script (for example Noto Sans Bengali, Hind Siliguri,
-  Noto Naskh/Kufi Arabic). A missing font silently falls back to a mismatched system font, or boxes.
+- **Font**: a font that really contains the script (for example Noto Sans Bengali,
+  Noto Sans Devanagari, Noto Naskh Arabic). A missing font silently falls back to a mismatched system font, or boxes.
   Check the font actually loaded (network tab or computed font in the screenshot).
 - **Line height** needs more room: about 1.5 to 1.7 for body text in Bengali/Devanagari (vowel signs
   and conjuncts extend above and below). Tight headings clip marks. Test with real long words.
@@ -386,7 +386,7 @@ when two scripts share a screen. Defaults tuned for English break these.
 - **Bold and italic**: synthetic bold/italic looks bad; use a real weight or avoid italics.
 - **Mixed scripts**: align baselines and sizes so English words do not look larger or lighter than
   the native text beside them.
-- **Digits**: choose one numeral style (for example Bengali ০-৯ or Latin 0-9) per context and be
+- **Digits**: choose one numeral style (for example Arabic-Indic ٠-٩ or Latin 0-9) per context and be
   consistent; inputs must accept both and normalise before comparing or storing. Phone numbers,
   prices, dates and counters are the usual places that disagree.
 

@@ -8,8 +8,8 @@ search starters, not proof. Use `grep` or `rg`.
 - Can a user pass another user's id and get or change their data (IDOR)?
 - Does every alternate path (admin route, import, batch, offline replay, other repo) check the same thing?
 - Look for: handlers that read an id from the request body or URL and use it without comparing to the caller; database rules with `allow ... if true` or only `isSignedIn()`.
-- **Client-only gate**: a rule the UI enforces (steps done, forced password change, "tour finished", plan limits) but the endpoint behind it never checks. Call the endpoint directly in your head: what stops it?
-- **List diff**: when a config/array lists N requirements (milestones, roles, required fields), find the server code that enforces them and compare the two lists item by item. A missing item is a bug candidate (found 3 of 5 missing in a real trial).
+- **Client-only gate**: a rule the UI enforces (required steps, terms accepted, plan limits) but the endpoint behind it never checks. Call the endpoint directly in your head: what stops it?
+- **List diff**: when a config/array lists N requirements (roles, permissions, required fields), find the server code that enforces them and compare the two lists item by item. A missing item is a bug candidate.
 - **Comment or name says verified, code does not**: functions named `verify*`, `check*`, `recompute*` or docs saying "on the server" must be read line by line; a lookup that only proves the user exists is a stub. Prove it by running the function with a fake that should fail.
 
 ## 2. Money, quota and limits *
@@ -46,8 +46,8 @@ search starters, not proof. Use `grep` or `rg`.
 - Look for: empty `catch`, `.catch(() => {})`, `fetch` without checking `res.ok`, `await` missing on a promise.
 
 ## 7. Input validation and parsing
-- Phone, email, id numbers: normalised before comparing (spaces, hyphens, `+88`, case, Unicode digits like Bengali ০-৯)?
-- Numbers: decimals, rounding, negative, NaN, huge values, units (minutes vs seconds, paisa vs taka)?
+- Phone, email, id numbers: normalised before comparing (spaces, hyphens, country code, case, non-Latin digits)?
+- Numbers: decimals, rounding, negative, NaN, huge values, units (minutes vs seconds, cents vs whole currency units)?
 - Strings: empty, whitespace-only, very long, special characters, other scripts, emoji.
 - Is validation on the server too? Same rules in both places (copy drift)?
 - Look for: `parseInt` without radix or NaN check, `Number(x)` on user text, regex on names or numbers.

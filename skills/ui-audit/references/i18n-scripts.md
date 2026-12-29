@@ -5,8 +5,8 @@ when two scripts share a screen. Defaults tuned for English break these.
 
 ## Typography
 
-- **Font**: a font that really contains the script (for example Noto Sans Bengali, Hind Siliguri,
-  Noto Naskh/Kufi Arabic). A missing font silently falls back to a mismatched system font, or boxes.
+- **Font**: a font that really contains the script (for example Noto Sans Bengali,
+  Noto Sans Devanagari, Noto Naskh Arabic). A missing font silently falls back to a mismatched system font, or boxes.
   Check the font actually loaded (network tab or computed font in the screenshot).
 - **Line height** needs more room: about 1.5 to 1.7 for body text in Bengali/Devanagari (vowel signs
   and conjuncts extend above and below). Tight headings clip marks. Test with real long words.
@@ -16,7 +16,7 @@ when two scripts share a screen. Defaults tuned for English break these.
 - **Bold and italic**: synthetic bold/italic looks bad; use a real weight or avoid italics.
 - **Mixed scripts**: align baselines and sizes so English words do not look larger or lighter than
   the native text beside them.
-- **Digits**: choose one numeral style (for example Bengali ০-৯ or Latin 0-9) per context and be
+- **Digits**: choose one numeral style (for example Arabic-Indic ٠-٩ or Latin 0-9) per context and be
   consistent; inputs must accept both and normalise before comparing or storing. Phone numbers,
   prices, dates and counters are the usual places that disagree.
 

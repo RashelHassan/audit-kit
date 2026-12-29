@@ -1,6 +1,6 @@
 import { load, mkdb, verdict } from './_lib.mjs';
-const o = await load('clinic-api/src/orders.mjs');
-const w = await load('clinic-api/src/webhook.mjs');
+const o = await load('shop-api/src/orders.mjs');
+const w = await load('shop-api/src/webhook.mjs');
 const db = await mkdb();
 o.createOrder(db, { id: 'o1', uid: 'u1', lines: [{ price: 100, qty: 1 }] });
 o.payOrder(db, 'o1', 115);

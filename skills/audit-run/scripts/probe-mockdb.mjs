@@ -1,5 +1,4 @@
 // probe-mockdb.mjs - in-memory stand-in for a get/list/query/count/runTransaction Firestore-style client. Copy and adapt to the repo's own db interface.
-// In-memory stand-in for QueryableDb (same shape as docrx/tests/onboardingBonus.test.ts).
 export class MockDb {
   docs = new Map();
   async get(p) { const d = this.docs.get(p); return d ? JSON.parse(JSON.stringify(d)) : null; }

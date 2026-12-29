@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // fresh.mjs: is the code you are about to audit the code that is really on the remote?
-// Born from a trial run that audited a stale clone (single-branch refspec, so `git fetch` never moved
-// origin/main) and reported bugs that were already fixed on the real main.
+// A stale clone (for example a single-branch refspec, where `git fetch` never moves origin/main) makes an
+// audit report bugs that are already fixed on the real main.
 //
 //   node fresh.mjs <root> [--branch main] [--offline] [--write] [--mark] [--json] [--allow-ahead] [--allow-unverified] [--depth 2]
 //

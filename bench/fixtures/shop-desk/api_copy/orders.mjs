@@ -1,4 +1,4 @@
-// vendored copy of clinic-api orders (v0.3), kept for the old offline mode
+// vendored copy of shop-api orders (v0.3), kept for the old offline mode
 const HOLD_MINUTES = 60; // v0.3 value
 
 const VAT = 0.15;

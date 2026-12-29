@@ -33,7 +33,7 @@ Trace the high ones first.
 - What if the same request is sent twice (client retry, server retry, replay)? Is it idempotent?
 - What if the user is offline here? Where does the work wait, and what replays it?
 - What if the downstream service is slow, down, or returns an error body with status 200?
-- What if the input is empty, huge, in another script (Bengali digits, Arabic), or has odd whitespace?
+- What if the input is empty, huge, in another script (for example Arabic or Devanagari digits), or has odd whitespace?
 - What if the clock is wrong, or a day boundary passes mid-flow?
 - What if the actor has an older version of the client?
 
@@ -82,6 +82,6 @@ reads the database and counts, a `grep` that must return nothing. If none is pos
 ## Ledger units
 
 One row per place a bug could live and be covered in a single sitting (about 1 to 3 files, or one
-workflow slice in one repo). Too big to cover in one session? Split it. Good units: "quota consume
-API (server)", "offline outbox replay (client)", "registration duplicate checks (server)".
+workflow slice in one repo). Too big to cover in one session? Split it. Good units: "storage reserve
+API (server)", "replay of offline work (client)", "sign-in and session checks (server)".
 Rank risk: money/limits and access first, data loss second, everything else after.

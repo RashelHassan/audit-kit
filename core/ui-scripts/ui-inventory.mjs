@@ -47,7 +47,7 @@ for (const x of styles) {
     for (const d of b[2].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) { tokens.push([d[1], d[2].trim().slice(0, 40), L(x, b.index)]); declared.add(d[1]); if (isDark) darkSet.add(d[1]); }
   }
 }
-// exact counts per family, e.g. --color-onboarding-* : 40 (28 without a dark value)
+// exact counts per family, e.g. --color-status-* : 40 (28 without a dark value)
 const groupOf = (t) => '--' + t.slice(2).split('-').slice(0, 2).join('-') + '-*';
 const groups = new Map(); for (const t of declared) { const g = groupOf(t); const e = groups.get(g) || { n: 0, light: 0 }; e.n++; if (!darkSet.has(t)) e.light++; groups.set(g, e); }
 const varUse = new Map();
@@ -121,7 +121,7 @@ const scriptCount = {}; for (const x of src.concat(files.filter((y) => /\.json$/
 const physical = src.reduce((n, x) => n + (x.text.match(/(?<![\w-])(?:ml|mr|pl|pr|left|right)-\d|text-(?:left|right)\b/g) || []).length, 0);
 const logical = src.reduce((n, x) => n + (x.text.match(/(?<![\w-])(?:ms|me|ps|pe|start|end)-\d|text-(?:start|end)\b/g) || []).length, 0);
 const localeDirs = files.filter((x) => /(?:^|\/)(?:locales?|i18n|lang|translations?|messages)\//i.test(x.rel)).map((x) => x.rel).slice(0, 8);
-const noWrapBn = Object.keys(scriptCount).includes('Bengali') ? src.reduce((n, x) => n + (x.text.match(/\btruncate\b|whitespace-nowrap|text-ellipsis/g) || []).length, 0) : 0;
+const noWrapScripts = Object.keys(scriptCount).length ? src.reduce((n, x) => n + (x.text.match(/\btruncate\b|whitespace-nowrap|text-ellipsis/g) || []).length, 0) : 0;
 
 // ---- i. a11y smells ------------------------------------------------------------------
 const smells = { 'img without alt': [], 'icon-only button without aria-label (rough)': [], 'onClick on div/span without role': [], 'outline removed without replacement': [], 'positive tabIndex': [], 'target=_blank without rel': [], 'zoom disabled': [] };
@@ -151,7 +151,7 @@ md += `**Files with the most raw colour literals**\n\n${mdTable(['file', 'uses']
 md += `## Typography\n\n- fonts: ${top(fonts, 8).map(([k, n]) => `${k} (${n})`).join(', ') || 'none found'}\n- distinct font sizes: ${sizes.size}; most used: ${top(sizes, 8).map(([k, n]) => `${k} ${n}`).join(', ')}\n- weights: ${top(weights, 6).map(([k, n]) => `${k} ${n}`).join(', ')}\n\n`;
 md += `## Shape and spacing\n\n- corner radii (${radii.size} distinct): ${top(radii, 10).map(([k, n]) => `${k} ${n}`).join(', ') || '-'}\n- literal box-shadow declarations: ${shadowLit}\n- arbitrary pixel spacing values: ${arbSpacing.size} distinct; top: ${top(arbSpacing, 8).map(([k, n]) => `${k} ${n}`).join(', ') || '-'}\n\n`;
 md += `## Motion\n\n- animation/transition declarations: ${anim}; reduced-motion handling: ${reduced}; transition-all: ${transAll}\n\n`;
-md += `## i18n and scripts\n\n- locale files: ${localeDirs.join(', ') || 'none found'}\n- script characters in source: ${Object.entries(scriptCount).map(([k, n]) => `${k} ${n}`).join(', ') || 'Latin only'}\n- physical vs logical direction utilities: ${physical} vs ${logical}${noWrapBn ? `\n- truncate/nowrap uses in an app with Bengali text: ${noWrapBn} (check long Bangla strings for clipping)` : ''}\n\n`;
+md += `## i18n and scripts\n\n- locale files: ${localeDirs.join(', ') || 'none found'}\n- script characters in source: ${Object.entries(scriptCount).map(([k, n]) => `${k} ${n}`).join(', ') || 'Latin only'}\n- physical vs logical direction utilities: ${physical} vs ${logical}${noWrapScripts ? `\n- truncate/nowrap uses in an app with non-Latin text: ${noWrapScripts} (check long strings in each script for clipping)` : ''}\n\n`;
 md += `## Static accessibility smells\n\n${Object.entries(smells).map(([k, v]) => `- ${k}: ${v.length}${v.length ? ' (' + cap(v, 3).join(', ') + ')' : ''}`).join('\n')}\n`;
 json.flags = flags; json.palette = { brand: brandTok, families: Object.fromEntries(fam), twFamilies: Object.fromEntries(twUse), tokenUses, rawUses: litTotal };
 json.tokens = { families: Object.fromEntries(groups), withDark: [...darkSet], declared: [...declared], dead: deadTokens, undeclared }; json.type = { fonts: Object.fromEntries(fonts), sizes: sizes.size }; json.shape = { radii: Object.fromEntries(radii) };

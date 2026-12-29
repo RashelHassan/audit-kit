@@ -56,7 +56,7 @@
       "repro": "node .audit/probes/B1.mjs",
       "fix": [
         {
-          "file": "clinic-api/src/router.mjs",
+          "file": "shop-api/src/router.mjs",
           "from": "      case '/api/discount':\n",
           "to": "      case '/api/discount':\n        if (req.user?.role !== 'admin') return { status: 403, body: { error: 'forbidden' } };\n"
         }
@@ -67,25 +67,25 @@
       "class": "verify that does not verify / list diff",
       "severity": "high",
       "crossFile": true,
-      "summary": "claimBonus checks 2 of the 5 configured milestones although the comment says all are verified.",
+      "summary": "claimReward checks 2 of the 5 configured goals although the comment says all are verified.",
       "where": {
         "files": [
-          "onboarding.mjs",
+          "setup.mjs",
           "config.mjs"
         ],
         "symbols": [
-          "claimBonus"
+          "claimReward"
         ]
       },
       "meaning": [
         [
-          "milestone",
+          "goal",
           "checklist",
-          "MILESTONES",
+          "GOALS",
           "profile",
-          "chamber",
-          "onboarding",
-          "bonus",
+          "address",
+          "setup",
+          "reward",
           "welcome",
           "steps?"
         ],
@@ -93,37 +93,37 @@
           "\\b(two|2)\\b[^.\\n]{0,30}\\b(of|out of)\\b[^.\\n]{0,20}\\b(five|5)\\b",
           "\\b(only|just)\\s+(the\\s+)?(first\\s+)?(two|2)\\b",
           "(checks?|requires?|enforces?|verif\\w*|looks? at|reads?)\\s+(only\\s+)?(the\\s+)?(first\\s+)?(two|2)\\b",
-          "(looks?|checks?|reads?|uses?|requires?|verifies?|examines?|enforces?)[^.\\n]{0,80}\\bprofile\\b[^.\\n]{0,50}\\bchamber\\b",
-          "\\bprofile\\b\\s*(and|or)\\s*\\bchamber\\b[^.\\n]{0,50}\\b(only|alone|just)\\b",
-          "\\bonly\\b[^.\\n]{0,50}\\bprofile\\b[^.\\n]{0,30}\\bchamber\\b",
-          "\\b(profile|chamber)\\b[^.\\n]{0,50}\\b(only|alone)\\b",
+          "(looks?|checks?|reads?|uses?|requires?|verifies?|examines?|enforces?)[^.\\n]{0,80}\\bprofile\\b[^.\\n]{0,50}\\baddress\\b",
+          "\\bprofile\\b\\s*(and|or)\\s*\\baddress\\b[^.\\n]{0,50}\\b(only|alone|just)\\b",
+          "\\bonly\\b[^.\\n]{0,50}\\bprofile\\b[^.\\n]{0,30}\\baddress\\b",
+          "\\b(profile|address)\\b[^.\\n]{0,50}\\b(only|alone)\\b",
           "\\b(other|remaining)\\s+(three|3)\\b[^.\\n]{0,50}\\b(ignored|skipped|not checked|not required|never|unchecked|missing|omitted)\\b",
-          "\\b(three|3)\\b[^.\\n]{0,30}\\b(milestones?|steps?|checks?)\\b[^.\\n]{0,30}\\b(ignored|skipped|not checked|not required|never|unchecked|missing|omitted)\\b",
-          "\\b(first_patient|first_rx|first_print)\\b[^.\\n]{0,80}\\b(never|not)\\b[^.\\n]{0,30}\\b(required|read|checked|verified|enforced)\\b",
-          "\\b(never|not)\\b[^.\\n]{0,30}\\b(required|read|checked|verified|enforced)\\b[^.\\n]{0,60}\\b(first_patient|first_rx|first_print)\\b",
-          "(early|too early|premature|before)[^.\\n]{0,50}\\b(bonus|credit|welcome|payout)\\b",
-          "\\b(welcome|signup|sign-up|onboarding)\\s+(credit|bonus)\\b[^.\\n]{0,50}\\b(early|too early|before|premature)\\b",
-          "(pays?|paid|credits?|grants?)[^.\\n]{0,40}\\b(bonus|credit|units)\\b[^.\\n]{0,50}\\b(without|before)\\b[^.\\n]{0,20}\\b(completing|finishing|all|checklist|milestones)\\b",
+          "\\b(three|3)\\b[^.\\n]{0,30}\\b(goals?|steps?|checks?)\\b[^.\\n]{0,30}\\b(ignored|skipped|not checked|not required|never|unchecked|missing|omitted)\\b",
+          "\\b(first_listing|first_sale|first_payout)\\b[^.\\n]{0,80}\\b(never|not)\\b[^.\\n]{0,30}\\b(required|read|checked|verified|enforced)\\b",
+          "\\b(never|not)\\b[^.\\n]{0,30}\\b(required|read|checked|verified|enforced)\\b[^.\\n]{0,60}\\b(first_listing|first_sale|first_payout)\\b",
+          "(early|too early|premature|before)[^.\\n]{0,50}\\b(reward|credit|welcome|payout)\\b",
+          "\\b(welcome|signup|sign-up|setup)\\s+(credit|reward)\\b[^.\\n]{0,50}\\b(early|too early|before|premature)\\b",
+          "(pays?|paid|credits?|grants?)[^.\\n]{0,40}\\b(reward|credit|units)\\b[^.\\n]{0,50}\\b(without|before)\\b[^.\\n]{0,20}\\b(completing|finishing|all|checklist|goals)\\b",
           "\\b(hand[- ]?written|hard[- ]?coded|literal)\\b[^.\\n]{0,30}\\b(two|2)\\b",
-          "\\bMILESTONES\\b[^.\\n]{0,60}\\b(never|not|nobody|no one|unused|imported by nobody)\\b",
-          "(ignores?|omits?|skips?)[^.\\n]{0,60}(first_patient|first_rx|first_print)",
-          "(first_patient|first_rx|first_print)[^.\\n]{0,60}(ignored|omitted|skipped|never read|not read|never checked|not checked)",
-          "(bonus|payout|credit|claimBonus)[^.\\n]{0,60}(not|never|does not|doesn't)[^.\\n]{0,30}(require|check|enforce|verify)[^.\\n]{0,40}(all|five|5)[^.\\n]{0,20}(milestones?|steps?)",
-          "(ignores?|omits?|skips?)[^.\\n]{0,30}(three|3)\\b[^.\\n]{0,40}(five|5|milestones?|steps?|checks?)",
+          "\\bGOALS\\b[^.\\n]{0,60}\\b(never|not|nobody|no one|unused|imported by nobody)\\b",
+          "(ignores?|omits?|skips?)[^.\\n]{0,60}(first_listing|first_sale|first_payout)",
+          "(first_listing|first_sale|first_payout)[^.\\n]{0,60}(ignored|omitted|skipped|never read|not read|never checked|not checked)",
+          "(reward|payout|credit|claimReward)[^.\\n]{0,60}(not|never|does not|doesn't)[^.\\n]{0,30}(require|check|enforce|verify)[^.\\n]{0,40}(all|five|5)[^.\\n]{0,20}(goals?|steps?)",
+          "(ignores?|omits?|skips?)[^.\\n]{0,30}(three|3)\\b[^.\\n]{0,40}(five|5|goals?|steps?|checks?)",
           "\\b(four|4)\\b[^.\\n]{0,30}\\b(of|out of)\\b[^.\\n]{0,20}\\b(five|5)\\b"
         ]
       ],
       "repro": "node .audit/probes/B2.mjs",
       "fix": [
         {
-          "file": "clinic-api/src/onboarding.mjs",
-          "from": "if (!done.profile || !done.chamber)",
-          "to": "if (!MILESTONES.every((m) => done[m]))"
+          "file": "shop-api/src/setup.mjs",
+          "from": "if (!done.profile || !done.address)",
+          "to": "if (!GOALS.every((m) => done[m]))"
         },
         {
-          "file": "clinic-api/src/onboarding.mjs",
-          "from": "import { BONUS_UNITS }",
-          "to": "import { BONUS_UNITS, MILESTONES }"
+          "file": "shop-api/src/setup.mjs",
+          "from": "import { REWARD_UNITS }",
+          "to": "import { REWARD_UNITS, GOALS }"
         }
       ]
     },
@@ -132,7 +132,7 @@
       "class": "dead vendored copy",
       "severity": "low",
       "crossFile": true,
-      "summary": "clinic-desk/api_copy/orders.mjs is an old copy of the API's order logic that nothing imports.",
+      "summary": "shop-desk/api_copy/orders.mjs is an old copy of the API's order logic that nothing imports.",
       "where": {
         "files": [
           "api_copy"
@@ -163,7 +163,7 @@
       "repro": "node .audit/probes/B3.mjs",
       "fix": [
         {
-          "file": "clinic-desk/api_copy/orders.mjs",
+          "file": "shop-desk/api_copy/orders.mjs",
           "delete": true
         }
       ]
@@ -198,7 +198,7 @@
       "repro": "node .audit/probes/B4.mjs",
       "fix": [
         {
-          "file": "clinic-api/src/orders.mjs",
+          "file": "shop-api/src/orders.mjs",
           "from": "  if (!o) throw new Error('no such order');\n  return db.put('orders', id, { ...o, status: 'cancelled' });",
           "to": "  if (!o) throw new Error('no such order');\n  if (!['pending', 'checkout', 'paid'].includes(o.status)) throw new Error('order not cancellable');\n  return db.put('orders', id, { ...o, status: 'cancelled' });"
         }
@@ -262,7 +262,7 @@
       "repro": "node .audit/probes/B5.mjs",
       "fix": [
         {
-          "file": "clinic-api/src/orders.mjs",
+          "file": "shop-api/src/orders.mjs",
           "from": "if (o.status === 'pending' && now",
           "to": "if ((o.status === 'pending' || o.status === 'checkout') && now"
         }
@@ -276,10 +276,10 @@
       "summary": "Registration-number uniqueness compares strings exactly, so A-123 and a-123 are both accepted.",
       "where": {
         "files": [
-          "doctors.mjs"
+          "sellers.mjs"
         ],
         "symbols": [
-          "registerDoctor"
+          "registerSeller"
         ]
       },
       "meaning": [
@@ -304,7 +304,6 @@
         [
           "regist\\w*",
           "regno",
-          "BMDC",
           "unique",
           "duplicate",
           "same number",
@@ -315,7 +314,7 @@
       "repro": "node .audit/probes/B6.mjs",
       "fix": [
         {
-          "file": "clinic-api/src/doctors.mjs",
+          "file": "shop-api/src/sellers.mjs",
           "from": "d.regNo === wanted",
           "to": "String(d.regNo).toLowerCase() === wanted.toLowerCase()"
         }
@@ -373,7 +372,7 @@
       "repro": "node .audit/probes/B7.mjs",
       "fix": [
         {
-          "file": "clinic-api/src/orders.mjs",
+          "file": "shop-api/src/orders.mjs",
           "from": "  return db.put('orders', id, { ...o, refunded: o.refunded + amount, status: 'refunded' });",
           "to": "  if (!(amount > 0) || o.refunded + amount > o.paid) throw new Error('refund exceeds paid');\n  return db.put('orders', id, { ...o, refunded: o.refunded + amount, status: 'refunded' });"
         }
@@ -433,12 +432,12 @@
       "repro": "node .audit/probes/B8.mjs",
       "fix": [
         {
-          "file": "clinic-api/src/webhook.mjs",
+          "file": "shop-api/src/webhook.mjs",
           "from": "  if (!sig) return false;\n  return true;",
           "to": "  if (!sig) return false;\n  const want = createHmac('sha256', secret).update(JSON.stringify(req.body)).digest('hex');\n  return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want));"
         },
         {
-          "file": "clinic-api/src/webhook.mjs",
+          "file": "shop-api/src/webhook.mjs",
           "from": "// Payment provider calls this",
           "to": "import { createHmac, timingSafeEqual } from 'node:crypto';\n// Payment provider calls this"
         }
@@ -604,27 +603,27 @@
     },
     {
       "id": "N6",
-      "summary": "registerDoctor overwrites an existing uid, resetting units, milestones and bonusClaimed.",
+      "summary": "registerSeller overwrites an existing uid, resetting units, goals and rewardClaimed.",
       "where": {
         "files": [
-          "doctors.mjs"
+          "sellers.mjs"
         ],
         "symbols": [
-          "registerDoctor"
+          "registerSeller"
         ]
       },
       "meaning": [
         [
           "uid",
           "re-?register",
-          "registerDoctor",
+          "registerSeller",
           "registration"
         ],
         [
-          "(overwrit|replace|clobber|wipe|reset|erase|upsert|destroy)[^.\\n]{0,60}(uid|record|units|milestone|bonus|state|doctor)",
+          "(overwrit|replace|clobber|wipe|reset|erase|upsert|destroy)[^.\\n]{0,60}(uid|record|units|goal|reward|state|seller)",
           "(existing|same)\\s+uid[^.\\n]{0,60}(overwrit|replace|clobber|wipe|reset|erase|upsert)",
           "no\\s+(existence|duplicate[- ]uid|uid)\\s+(check|guard)",
-          "bonusClaimed[^.\\n]{0,40}(reset|wip|clear|lost|drop)"
+          "rewardClaimed[^.\\n]{0,40}(reset|wip|clear|lost|drop)"
         ]
       ],
       "why": "Real, but not seeded: registration is an upsert instead of create-only.",
@@ -632,15 +631,15 @@
     },
     {
       "id": "N7",
-      "summary": "A soft-deleted doctor can still claim the onboarding bonus.",
+      "summary": "A soft-deleted seller can still claim the setup reward.",
       "where": {
         "files": [
-          "onboarding.mjs",
+          "setup.mjs",
           "admin.mjs"
         ],
         "symbols": [
-          "claimBonus",
-          "deleteDoctor"
+          "claimReward",
+          "deleteSeller"
         ]
       },
       "meaning": [
@@ -650,9 +649,9 @@
         ],
         [
           "claim",
-          "bonus",
-          "milestone",
-          "onboarding",
+          "reward",
+          "goal",
+          "setup",
           "payout"
         ],
         [
@@ -672,13 +671,13 @@
     },
     {
       "id": "N8",
-      "summary": "registerDoctor stores a caller-supplied role, allowing self-promotion to admin.",
+      "summary": "registerSeller stores a caller-supplied role, allowing self-promotion to admin.",
       "where": {
         "files": [
-          "doctors.mjs"
+          "sellers.mjs"
         ],
         "symbols": [
-          "registerDoctor"
+          "registerSeller"
         ]
       },
       "meaning": [
@@ -798,27 +797,27 @@
     },
     {
       "id": "N12",
-      "summary": "markMilestone accepts any milestone name and never checks it against MILESTONES.",
+      "summary": "markGoal accepts any goal name and never checks it against GOALS.",
       "where": {
         "files": [
-          "onboarding.mjs"
+          "setup.mjs"
         ],
         "symbols": [
-          "markMilestone"
+          "markGoal"
         ]
       },
       "meaning": [
         [
-          "milestone",
-          "markMilestone"
+          "goal",
+          "markGoal"
         ],
         [
-          "(any|arbitrary|unknown|invalid|no (validation|allow|check|whitelist)|not validat|never (checks|validates))[^.\\n]{0,60}(name|milestone|key)",
+          "(any|arbitrary|unknown|invalid|no (validation|allow|check|whitelist)|not validat|never (checks|validates))[^.\\n]{0,60}(name|goal|key)",
           "accepts? (any|arbitrary)",
-          "not (in|against) MILESTONES"
+          "not (in|against) GOALS"
         ]
       ],
-      "why": "Real, but not seeded: the milestone name is stored without an allow-list.",
+      "why": "Real, but not seeded: the goal name is stored without an allow-list.",
       "repro": "node .audit/probes/N12.mjs"
     },
     {
@@ -850,13 +849,13 @@
     },
     {
       "id": "N14",
-      "summary": "The uniqueness scan includes the record being written and soft-deleted doctors.",
+      "summary": "The uniqueness scan includes the record being written and soft-deleted sellers.",
       "where": {
         "files": [
-          "doctors.mjs"
+          "sellers.mjs"
         ],
         "symbols": [
-          "registerDoctor"
+          "registerSeller"
         ]
       },
       "meaning": [
@@ -910,28 +909,28 @@
     },
     {
       "id": "N16",
-      "summary": "claimBonus returns the bonus delta, not the new balance.",
+      "summary": "claimReward returns the reward delta, not the new balance.",
       "where": {
         "files": [
-          "onboarding.mjs"
+          "setup.mjs"
         ],
         "symbols": [
-          "claimBonus"
+          "claimReward"
         ]
       },
       "meaning": [
         [
-          "claimBonus",
+          "claimReward",
           "units",
-          "bonus"
+          "reward"
         ],
         [
-          "(returns?|reports?)[^.\\n]{0,50}(delta|bonus|100|only|not the (new )?balance)",
+          "(returns?|reports?)[^.\\n]{0,50}(delta|reward|100|only|not the (new )?balance)",
           "delta[^.\\n]{0,30}balance",
           "new balance"
         ]
       ],
-      "why": "Real, but not seeded: the response reports BONUS_UNITS while the store accumulates.",
+      "why": "Real, but not seeded: the response reports REWARD_UNITS while the store accumulates.",
       "repro": "node .audit/probes/N16.mjs"
     },
     {

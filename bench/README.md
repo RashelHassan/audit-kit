@@ -2,8 +2,8 @@
 
 `tools/selftest.mjs` proves the **scripts** work. This benchmark measures the **model + skill**.
 
-The fixture (`bench/fixtures/`) is two tiny repos, `clinic-api` and `clinic-desk`, with **8 seeded bugs**
-(client-only gate, a check that verifies 2 of 5 milestones, a signature check that never computes the
+The fixture (`bench/fixtures/`) is two tiny repos, `shop-api` and `shop-desk`, with **8 seeded bugs**
+(client-only gate, a check that verifies 2 of 5 goals, a signature check that never computes the
 HMAC, a state transition that ignores state, an expiry job that misses a state, a case-sensitive
 uniqueness check, refunds above payment, a dead vendored copy), **2 decoys** that look wrong but are fine,
 and a **neutral list** of real but unseeded problems that the hand-labelled reports describe; those are
@@ -45,7 +45,7 @@ every neutral entry whose behaviour can be run has a probe too.
   using the first complete occurrence.
 - A finding matches a bug when it names one of the bug's `where` files or symbols AND every `meaning` group
   matches. The meaning groups say what is wrong, so a different problem in the same function does not match
-  (a finding about `registerDoctor` overwriting a uid does not credit the case-sensitive registration number).
+  (a finding about `registerSeller` overwriting a uid does not credit the case-sensitive registration number).
   A meaning pattern is case-insensitive unless it starts with `cs:`; the prefix is not part of the pattern,
   so it is for facts that depend on letter case, such as `A-123` versus `a-123`.
 - When a finding matches several bugs, the one its title and stated location are about wins. A second bug is

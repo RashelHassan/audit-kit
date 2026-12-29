@@ -115,7 +115,7 @@ results, so every report was read in full and labelled by hand.
 The two arms tie on discovery. B4 and B5 were found in all seven runs, but the scorer credited those
 findings to other bugs. B6 was missed by all six A and B runs.
 
-**B3 rule.** A run is credited with B3 when its report says the `clinic-desk/api_copy/orders.mjs` file
+**B3 rule.** A run is credited with B3 when its report says the `shop-desk/api_copy/orders.mjs` file
 has drifted from the API. No report says that nothing imports it, which is what the answer key
 describes. So the 7 of 8 figure counts B3 on a drift remark, not on the dead-copy claim in the key.
 

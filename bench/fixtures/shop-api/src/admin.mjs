@@ -5,9 +5,9 @@ export function applyDiscount(db, orderId, percent) {
   return db.put('orders', orderId, { ...o, total: o.total * (1 - percent / 100) });
 }
 
-export function deleteDoctor(db, actor, uid) {
+export function deleteSeller(db, actor, uid) {
   if (!actor || actor.role !== 'admin') throw new Error('forbidden');
-  const d = db.get('doctors', uid);
-  if (!d) throw new Error('no such doctor');
-  return db.put('doctors', uid, { ...d, deleted: true });
+  const d = db.get('sellers', uid);
+  if (!d) throw new Error('no such seller');
+  return db.put('sellers', uid, { ...d, deleted: true });
 }

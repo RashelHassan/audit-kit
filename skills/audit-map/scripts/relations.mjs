@@ -94,7 +94,7 @@ for (const { repo, files } of data) for (const x of files) {
     for (const [dep, ver] of Object.entries({ ...j.dependencies, ...j.devDependencies })) for (const o of names) if (o !== name(repo) && (dep === o || dep.endsWith('/' + o) || String(ver).includes(o))) pkgRows.push([name(repo), o, `${dep}@${ver}`, `${name(repo)}/${x.rel}`]);
   }
   if (!CODE_EXT.test(x.rel) && !/\.(jsonc?|toml|ya?ml|env\.example)$/.test(x.rel)) continue;
-  const H = /https?:\/\/([a-z0-9][a-z0-9.-]*\.(?:workers\.dev|vercel\.app|pages\.dev|web\.app|netlify\.app|firebaseapp\.com|run\.app|com\.bd))\b/gi; let k;
+  const H = /https?:\/\/([a-z0-9][a-z0-9.-]*\.(?:workers\.dev|vercel\.app|pages\.dev|web\.app|netlify\.app|firebaseapp\.com|run\.app))\b/gi; let k;
   while ((k = H.exec(x.text))) hostRows.push([k[1], name(repo), `${name(repo)}/${x.rel}:${lineOf(x.text, k.index)}`]);
 }
 const hostAgg = new Map(); for (const [h, r, w] of hostRows) { const e = hostAgg.get(h) || { repos: new Set(), n: 0, w }; e.repos.add(r); e.n++; hostAgg.set(h, e); }

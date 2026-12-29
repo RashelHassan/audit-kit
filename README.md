@@ -44,9 +44,9 @@ For UI screenshots only: `npm i -D playwright axe-core && npx playwright install
 
 Say it in plain words; the skill descriptions make the agent pick the right one.
 
-- "Use the audit-run skill on `D:\projects` (repos: docrx, docrx-desk, omnipulse). Standard profile."
+- "Use the audit-run skill on `<folder>` (repos: `api`, `web`). Standard profile."
 - "Continue the audit." (reads `.audit/STATE.md`; works in a new session or with another model)
-- "Use ui-audit on the app at http://localhost:3000, repo `docrx`. Tour screens first."
+- "Use ui-audit on the app at http://localhost:3000, repo `web`. Settings screens first."
 - "Use ui-fix on UXF-003 and UXF-007."
 
 Bug hunt flow: **audit-map** (scan, relations, workflows, invariants) then **audit-hunt**

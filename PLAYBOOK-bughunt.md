@@ -291,7 +291,7 @@ scratch and try to **disprove** the claim. the "verifier-prompt" section of REFE
    database). Use `repro: manual: <steps>` only when it truly needs a live service or console, and
    never for a `high`/`critical` finding you could probe: validate warns, and a manual repro cannot catch a regression.
 5. Decide the verdict:
-   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity` and `preconditions` (who can trigger it, what must already be true: "any signed-in doctor", "needs admin", "only on a legacy account"). A bug nobody can reach is not high.
+   - `confirmed`: you reproduced it, or the code path is unambiguous and nothing stops it. Set `severity` and `preconditions` (who can trigger it, what must already be true: "any signed-in user", "needs admin", "only on a legacy account"). A bug nobody can reach is not high.
    - `needs-validation`: depends on something outside the code (live config, database state, a
      deployed rule). Write in `verdict-note` exactly what must be checked and where.
      Also fill `needs-check`: the one fact only the owner can verify and where to look. The report lists these under "Only you can check".
@@ -514,10 +514,10 @@ One block per verified link:
 
 ```
 ### REL-001 | repoA -> repoB | http
-- what: POST /api/quota/consume
+- what: POST /api/storage/reserve
 - provider: repoB path/to/handler.ts:120
 - consumer: repoA path/to/client.ts:44
-- contract: request {id, units}; response {balance}; errors 402 exhausted
+- contract: request {id, bytes}; response {remaining}; errors 413 full
 - drift-risk: types copied by hand in both repos
 ```
 
@@ -526,23 +526,23 @@ One block per verified link:
 ## workflows.md
 
 ```
-### WF-01 | Doctor finalises a prescription
-- actor: doctor (browser)
+### WF-01 | User uploads a file
+- actor: signed-in user (browser)
 - touches: repoA, repoB
-- data: prescriptions, quota ledger
-1. repoA src/ui/Pad.tsx:210  click Save
-2. repoA src/services/rx.ts:88  POST /api/quota/consume   (REL-001)
-3. repoB api/quota.ts:140  transaction: write ledger + marker
-4. repoA src/services/rx.ts:102  write prescription to the database
+- data: files, storage usage
+1. repoA src/ui/Upload.tsx:210  click Upload
+2. repoA src/services/files.ts:88  POST /api/storage/reserve   (REL-001)
+3. repoB api/storage.ts:140  transaction: add to usage + write reservation
+4. repoA src/services/files.ts:102  write the file record to the database
 - failure-points: network drop between 2 and 4; double click; offline
 ```
 
 ## invariants.md
 
 ```
-### INV-001 | A prescription exists only if one quota unit was consumed for it
-- enforced-at: firestore.rules:84 (rules); api/quota.ts:140 (server)
-- bypass-paths: direct client write; offline outbox replay; admin script
+### INV-001 | A file exists only if its size was added to the usage total once
+- enforced-at: database rules, line 84; api/storage.ts:140 (server)
+- bypass-paths: direct client write; replay of offline work; admin script
 - check: .audit/repro.txt entry INV-001   (or a test path)
 ```
 
@@ -553,8 +553,8 @@ A markdown table. One row per *coverage unit* (a workflow slice in one repo, or 
 ```
 | unit | repo | workflow | status | notes |
 |---|---|---|---|---|
-| quota consume API | repoB | WF-01 | covered | FND-003, FND-004 |
-| offline outbox replay | repoA | WF-01 | uncovered | |
+| storage reserve API | repoB | WF-01 | covered | FND-003, FND-004 |
+| replay of offline work | repoA | WF-01 | uncovered | |
 ```
 
 `status` is one of: `uncovered`, `hunting`, `covered`, `out-of-scope`.
@@ -568,9 +568,9 @@ candidate got a verdict. A unit with candidates still open is `hunting`.
 - status: candidate        # candidate | confirmed | needs-validation | rejected | fixed | wontfix
 - severity: high           # critical | high | medium | low | info   (required once confirmed)
 - repo: repoB
-- class: quota             # one bug class from the hunt checklist
-- where: api/quota.ts:140     # path:line of the code; validate.mjs checks the file and line exist (an error once confirmed)
-- preconditions: who can trigger it and what must already be true (e.g. any signed-in doctor; needs 2 of 5 milestones done)
+- class: limits            # one bug class from the hunt checklist
+- where: api/storage.ts:140   # path:line of the code; validate.mjs checks the file and line exist (an error once confirmed)
+- preconditions: who can trigger it and what must already be true (e.g. any signed-in user; needs edit access to one shared folder)
 - workflow: WF-01
 - invariant: INV-001
 - evidence: what you read or ran, with file:line. Quote the exact lines.
@@ -608,7 +608,7 @@ One line per finding or invariant, `ID | working directory relative to root | co
 Convention: **the command exits non-zero while the bug exists and zero once it is fixed.**
 
 ```
-FND-001 | repoB | bun test tests/quota.test.ts -t "double consume"
+FND-001 | repoB | bun test tests/storage.test.ts -t "double reserve"
 INV-001 | repoB | node .audit/probes/inv-001.mjs
 ```
 
@@ -634,7 +634,7 @@ A manual repro cannot catch a regression, so prefer a probe whenever the logic c
 
 ```
 ### FIX-001 | FND-001 | 2026-11-30
-- files: api/quota.ts, tests/quota.test.ts
+- files: api/storage.ts, tests/storage.test.ts
 - change: one line
 - callers re-checked: output of impact.mjs, with the result for each neighbour
 - tests run: command and result (before: red, after: green, neighbours: green)
@@ -679,7 +679,7 @@ Trace the high ones first.
 - What if the same request is sent twice (client retry, server retry, replay)? Is it idempotent?
 - What if the user is offline here? Where does the work wait, and what replays it?
 - What if the downstream service is slow, down, or returns an error body with status 200?
-- What if the input is empty, huge, in another script (Bengali digits, Arabic), or has odd whitespace?
+- What if the input is empty, huge, in another script (for example Arabic or Devanagari digits), or has odd whitespace?
 - What if the clock is wrong, or a day boundary passes mid-flow?
 - What if the actor has an older version of the client?
 
@@ -728,8 +728,8 @@ reads the database and counts, a `grep` that must return nothing. If none is pos
 ## Ledger units
 
 One row per place a bug could live and be covered in a single sitting (about 1 to 3 files, or one
-workflow slice in one repo). Too big to cover in one session? Split it. Good units: "quota consume
-API (server)", "offline outbox replay (client)", "registration duplicate checks (server)".
+workflow slice in one repo). Too big to cover in one session? Split it. Good units: "storage reserve
+API (server)", "replay of offline work (client)", "sign-in and session checks (server)".
 Rank risk: money/limits and access first, data loss second, everything else after.
 
 
@@ -745,8 +745,8 @@ search starters, not proof. Use `grep` or `rg`.
 - Can a user pass another user's id and get or change their data (IDOR)?
 - Does every alternate path (admin route, import, batch, offline replay, other repo) check the same thing?
 - Look for: handlers that read an id from the request body or URL and use it without comparing to the caller; database rules with `allow ... if true` or only `isSignedIn()`.
-- **Client-only gate**: a rule the UI enforces (steps done, forced password change, "tour finished", plan limits) but the endpoint behind it never checks. Call the endpoint directly in your head: what stops it?
-- **List diff**: when a config/array lists N requirements (milestones, roles, required fields), find the server code that enforces them and compare the two lists item by item. A missing item is a bug candidate (found 3 of 5 missing in a real trial).
+- **Client-only gate**: a rule the UI enforces (required steps, terms accepted, plan limits) but the endpoint behind it never checks. Call the endpoint directly in your head: what stops it?
+- **List diff**: when a config/array lists N requirements (roles, permissions, required fields), find the server code that enforces them and compare the two lists item by item. A missing item is a bug candidate.
 - **Comment or name says verified, code does not**: functions named `verify*`, `check*`, `recompute*` or docs saying "on the server" must be read line by line; a lookup that only proves the user exists is a stub. Prove it by running the function with a fake that should fail.
 
 ## 2. Money, quota and limits *
@@ -783,8 +783,8 @@ search starters, not proof. Use `grep` or `rg`.
 - Look for: empty `catch`, `.catch(() => {})`, `fetch` without checking `res.ok`, `await` missing on a promise.
 
 ## 7. Input validation and parsing
-- Phone, email, id numbers: normalised before comparing (spaces, hyphens, `+88`, case, Unicode digits like Bengali ০-৯)?
-- Numbers: decimals, rounding, negative, NaN, huge values, units (minutes vs seconds, paisa vs taka)?
+- Phone, email, id numbers: normalised before comparing (spaces, hyphens, country code, case, non-Latin digits)?
+- Numbers: decimals, rounding, negative, NaN, huge values, units (minutes vs seconds, cents vs whole currency units)?
 - Strings: empty, whitespace-only, very long, special characters, other scripts, emoji.
 - Is validation on the server too? Same rules in both places (copy drift)?
 - Look for: `parseInt` without radix or NaN check, `Number(x)` on user text, regex on names or numbers.
@@ -894,7 +894,7 @@ Short, concrete things that bite in common stacks. Verify against the code; do n
   response overwrites new), event listeners and timers not removed.
 - Service worker caching old bundles after a deploy; stale API shape vs new server.
 - Secrets in `VITE_*`/`NEXT_PUBLIC_*` variables ship to every user.
-- `localStorage` used for anything that must be trusted (limits, roles, "tour finished", "bonus claimed").
+- `localStorage` used for anything that must be trusted (limits, roles, "terms accepted").
   A user can edit it. Server must be the authority.
 - Forms: double submit, disabled state while pending, errors shown near the field, input preserved on error.
 
