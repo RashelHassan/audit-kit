@@ -247,7 +247,7 @@ try {
   const dl = node([path.join(kit, 'core/scripts/delta.mjs'), base]);
   ok(/admin\.mjs.*FND-001/.test(dl.stdout) && /brand-new\.mjs/.test(dl.stdout) && /clinic-desk[\s\S]*unchanged/.test(dl.stdout), 'delta.mjs maps a changed file to its finding, lists new unmapped code, sees the other repo unchanged', dl.stdout.slice(0, 700));
   const s1 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), fpath, '--json']).stdout);
-  ok(s1.found === 8 && s1.falseAlarms === 0, 'scorer: perfect audit = 8/8, 0 false alarms', JSON.stringify({ found: s1.found, fa: s1.falseAlarms, miss: Object.values(s1.detail.bugs).filter((b) => b.state === 'MISSED').map((b) => b.id) }));
+  ok(s1.found === 8 && s1.falseAlarms === 0 && s1.confirmed === 8, 'scorer: perfect audit = 8/8 confirmed, 0 false alarms', JSON.stringify({ found: s1.found, confirmed: s1.confirmed, fa: s1.falseAlarms, miss: Object.values(s1.detail.bugs).filter((b) => b.state === 'MISSED').map((b) => b.id) }));
 
   // 5. a lazy audit (3 bugs), a noisy one (decoys raised, junk), a free-form report
   const lazy = path.join(tmp, 'lazy.md');
@@ -264,6 +264,24 @@ try {
   ok(s4.found === 3 && s4.falseAlarms === 0, 'scorer: free-form report from another tool is scored (3/8)', JSON.stringify({ found: s4.found, fa: s4.falseAlarms }));
   const gate = node([path.join(kit, 'tools/score.mjs'), lazy, '--min-recall', '0.75']);
   ok(gate.status === 1, 'scorer: --min-recall fails a lazy audit');
+  const gate2 = node([path.join(kit, 'tools/score.mjs'), lazy, '--min-confirmed', '5']);
+  ok(gate2.status === 1, 'scorer: --min-confirmed fails a report with fewer confirmed findings');
+  // one block that names every bug is a name-dump, not an 8/8 audit
+  const mega = path.join(tmp, 'mega.md');
+  const allKey = key.bugs.map((b) => `${b.files.join(' ')} ${b.keywords.join(' ')} ${b.summary}`).join('\n');
+  fs.writeFileSync(mega, '# Findings\n\n### FND-001 | Everything\n- status: confirmed\n- where: ' + key.bugs[0].files[0] + ':1\n- evidence: ' + allKey + '\n- repro: see above\n');
+  const sMega = JSON.parse(node([path.join(kit, 'tools/score.mjs'), mega, '--json']).stdout);
+  ok(sMega.found === 0 && sMega.dumps === 1, 'scorer: one block naming every bug scores 0 (name-dump, not 8/8)', JSON.stringify({ found: sMega.found, dumps: sMega.dumps }));
+  // aggregate score outputs per arm, and fail if any single run misses the bar
+  const resDir = path.join(tmp, 'results');
+  for (const [rel, obj] of [['A/1.json', s1], ['A/2.json', s1], ['B/1.json', s2]]) {
+    fs.mkdirSync(path.join(resDir, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(resDir, rel), JSON.stringify(obj));
+  }
+  const br = node([path.join(kit, 'tools/bench-report.mjs'), resDir]);
+  ok(br.status === 0 && /\| A \| 2 \| 1\.00/.test(br.stdout) && /\| B \| 1 \| 0\.38/.test(br.stdout), 'bench-report.mjs aggregates runs per arm', br.stdout.slice(0, 500));
+  const brFail = node([path.join(kit, 'tools/bench-report.mjs'), resDir, '--min-recall', '0.75']);
+  ok(brFail.status === 1 && /FAIL/.test(brFail.stderr + brFail.stdout), 'bench-report.mjs fails when any run misses the bar', (brFail.stderr + brFail.stdout).slice(-300));
 } catch (e) {
   fail++; console.log('FAIL  selftest crashed: ' + (e.stack || e));
 } finally {

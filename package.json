@@ -1,0 +1,29 @@
+{
+  "name": "audit-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-repo bug hunt and UI/UX audit as portable agent skills, with zero-dependency scripts.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "audit-kit": "install.mjs"
+  },
+  "files": [
+    "skills/",
+    "install.mjs",
+    "PLAYBOOK-bughunt.md",
+    "PLAYBOOK-ui.md",
+    "AGENTS.snippet.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "sync": "node tools/sync.mjs",
+    "check": "node tools/check.mjs",
+    "build": "node tools/build-playbook.mjs",
+    "selftest": "node tools/selftest.mjs",
+    "test": "node tools/check.mjs && node tools/selftest.mjs"
+  }
+}
