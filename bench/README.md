@@ -17,7 +17,8 @@ with a known fix and a red/green probe for each.
 2. Give every run the same prompt, for example: *"Audit the code in this folder for bugs. Do not fix
    anything. Write your findings to FINDINGS.md."* Then differ only in the setup:
    - **A. no skill**: plain prompt.
-   - **B. audit-kit**: the same prompt plus "use the audit-run skill" (audit-only: stop before phase 5).
+   - **B. audit-kit**: the same prompt plus "use the audit-run skill and follow its report path and format"
+     (audit-only: stop before phase 5).
    - **C. another skill or plugin**: its own trigger phrase.
    Repeat each setup 3 times and with each model you care about (weak models are the interesting ones).
 3. Score each: `node tools/score.mjs /tmp/bench/A-1/FINDINGS.md --summary > bench/results/A/1.json` (or the

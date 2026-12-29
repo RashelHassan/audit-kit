@@ -141,6 +141,9 @@ Rules `validate.mjs` enforces:
 - `rejected` and `needs-validation` need `verdict-note`. `needs-validation` also gets a warning without `needs-check`.
 - A ledger row marked `covered` must not reference a finding still `candidate`.
 
+Write findings to `.audit/findings.md`. A `FINDINGS.md` at the root is a deliverable copy, not the audit
+state: copy it there only after `validate.mjs` passes, and never write only the root copy.
+
 ## repro.txt
 
 One line per finding or invariant, `ID | working directory relative to root | command`.

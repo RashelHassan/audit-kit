@@ -28,4 +28,4 @@ for (let i = 1; i <= runs; i++) {
   if (leaked.length) { console.error(`Refusing: ${leaked.join(', ')} found in ${d}`); process.exit(1); }
   made.push(d);
 }
-console.log(`Blind workspaces:\n${made.map((m) => '  ' + m).join('\n')}\nGive each run the same PROMPT.txt (and, for the skill arm, one extra line naming the skill). Do not tell the model there are seeded bugs.\nScore: node tools/score.mjs <run>/FINDINGS.md   (the answer key stays in this repo, which the model must not be given access to).`);
+console.log(`Blind workspaces:\n${made.map((m) => '  ' + m).join('\n')}\nGive each run the same PROMPT.txt (and, for the skill arm, one extra line naming the skill and telling it to follow the skill's report path and format). Do not tell the model there are seeded bugs.\nScore: node tools/score.mjs <run>/FINDINGS.md   (the answer key stays in this repo, which the model must not be given access to).`);

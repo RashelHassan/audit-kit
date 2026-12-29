@@ -48,7 +48,7 @@ function blocks(text, prefix) {
   const out = []; if (!text) return out;
   const ls = text.split('\n'); let cur = null;
   ls.forEach((l, i) => {
-    const h = l.match(/^###\s+([A-Z]+-\d+)\s*(?:\|\s*(.*))?$/);
+    const h = l.match(/^###\s+([A-Z]+-\d+)\s*(?:[|—–:-]\s*(.*))?$/);
     if (h) { cur = { id: h[1], title: h[2] || '', line: i + 1, f: {}, body: [] }; out.push(cur); return; }
     if (/^#{1,3}\s/.test(l)) { cur = null; return; }
     if (!cur) return;
@@ -93,7 +93,13 @@ for (const b of F) {
     for (const msg of checkRefs(b.f.evidence)) warn('findings.md', `${b.id}: evidence: ${msg}`);
   }
 }
-if (!ftext && !uiOnly) warn('findings.md', 'not created yet');
+// A root FINDINGS.md is the deliverable copy, not the audit state: a model that writes only the root copy
+// leaves the audit unchecked. Catch that before the report.
+const rootFindings = ['FINDINGS.md', 'findings.md'].map((n) => { try { return fs.readFileSync(path.join(root, n), 'utf8'); } catch { return null; } }).find((t) => t && /^###\s+FND-\d+/m.test(t));
+const hasUiFindings = read('ui/findings.md') !== null;
+if (rootFindings && !F.length) err('findings.md', 0, 'findings are in the root FINDINGS.md; move them into .audit/findings.md and run validate again');
+else if (!ftext && state && !hasUiFindings) err('findings.md', 0, 'missing; write .audit/findings.md before the report');
+else if (!ftext && !uiOnly) warn('findings.md', 'not created yet');
 
 // invariants, workflows, relations
 const inv = blocks(read('invariants.md'), 'INV'); uniq(inv, 'invariants.md');

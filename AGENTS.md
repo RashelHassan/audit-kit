@@ -20,6 +20,9 @@ node tools/sync.mjs && node tools/check.mjs && node tools/build-playbook.mjs && 
 `npm test` runs `check` + `selftest` (the two that do not rewrite files). CI runs the full sequence on
 Node 18/20/22/24 on Linux, macOS and Windows.
 
+A bug-hunt audit keeps its findings in `.audit/findings.md`; a root `FINDINGS.md` is a copy. `validate.mjs`
+fails when the only report is at the root, so an audit cannot end with an unchecked report.
+
 ## Layout
 
 - `core/scripts/` — bug-hunt scripts: `init`, `scan`, `relations`, `impact`, `validate`, `sweep`, `report`,
@@ -27,7 +30,7 @@ Node 18/20/22/24 on Linux, macOS and Windows.
 - `core/ui-scripts/` — UI scripts: `ui-inventory`, `contrast`, `tw-pairs`, `shoot`.
 - `core/scripts/lib/common.mjs` and `core/ui-scripts/lib/common.mjs` — one shared lib shipped as a single
   file; keep the two copies identical (`check.mjs` enforces it).
-- `core/formats/` — the `.audit/` file formats every bug-hunt skill cites.
+- `core/FORMATS.md` — the `.audit/` file formats every bug-hunt skill cites.
 - `skills/<name>/` — generated scripts plus hand-written `SKILL.md` and `references/`.
 - `bench/` — seeded fixture and answer key. Never give it to a model being benchmarked; `npm pack`
   excludes it through the `files` allowlist in `package.json`.
@@ -44,4 +47,5 @@ Node 18/20/22/24 on Linux, macOS and Windows.
 
 `node tools/bench-prepare.mjs <out> --runs 3 --label A` makes blind copies; `score.mjs` scores one run;
 `bench-report.mjs` aggregates per arm and fails if any run misses the bar. Real runs go in
-`bench/RESULTS.md`. Nothing is claimed there yet, and the fixture is fixed, so a model can memorise it.
+`bench/RESULTS.md`; it holds one pilot, clearly marked, not a release claim. The fixture is fixed, so a
+model can memorise it.

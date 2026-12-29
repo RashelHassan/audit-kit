@@ -217,6 +217,25 @@ try {
   fs.writeFileSync(path.join(mf, 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node .audit/probes/missing.mjs\nFND-003 | . | manual: x\n');
   const vm = node([path.join(kit, 'core/scripts/validate.mjs'), manWs]);
   ok(vm.status === 1 && /FND-001: the command refers to \.audit\/probes\/missing\.mjs, which does not exist/.test(vm.stdout), 'validate.mjs errors when a repro command points at a probe that does not exist', vm.stdout.slice(0, 400));
+  // a root FINDINGS.md is the deliverable copy, not the audit state
+  const valRoot = path.join(tmp, 'valroot');
+  fs.mkdirSync(path.join(valRoot, '.audit'), { recursive: true });
+  fs.writeFileSync(path.join(valRoot, '.audit', 'STATE.md'), '# Audit state\n- root: .\n- mode: audit-only\n\n## Phases\n- [x] 6 report\n\n## Next action\nNone\n');
+  const valFnd = '### FND-001 | Discount\n- status: confirmed\n- severity: high\n- where: clinic-api/src/router.mjs:1\n- evidence: discount has no role check\n- repro: manual: call /api/discount without an admin role\n';
+  fs.writeFileSync(path.join(valRoot, 'FINDINGS.md'), valFnd);
+  const vMissing = node([path.join(kit, 'core/scripts/validate.mjs'), valRoot, '--no-refs']);
+  ok(vMissing.status === 1 && /move them into \.audit\/findings\.md/.test(vMissing.stdout), 'validate.mjs rejects a root-only FINDINGS.md', vMissing.stdout.slice(0, 300));
+  fs.writeFileSync(path.join(valRoot, '.audit', 'findings.md'), '# Findings\n');
+  const vEmpty = node([path.join(kit, 'core/scripts/validate.mjs'), valRoot, '--no-refs']);
+  ok(vEmpty.status === 1 && /move them into \.audit\/findings\.md/.test(vEmpty.stdout), 'validate.mjs rejects an empty .audit/findings.md when the root copy has findings', vEmpty.stdout.slice(0, 300));
+  fs.writeFileSync(path.join(valRoot, '.audit', 'findings.md'), valFnd);
+  const vOk = node([path.join(kit, 'core/scripts/validate.mjs'), valRoot, '--no-refs']);
+  ok(vOk.status === 0, 'validate.mjs accepts the same findings in .audit/findings.md', vOk.stdout.split('\n').filter((l) => /ERROR/.test(l)).join('\n'));
+  const uiRoot = path.join(tmp, 'uiroot');
+  fs.mkdirSync(path.join(uiRoot, '.audit', 'ui'), { recursive: true });
+  fs.writeFileSync(path.join(uiRoot, '.audit', 'ui', 'findings.md'), '# UI findings\n');
+  const vUi = node([path.join(kit, 'core/scripts/validate.mjs'), uiRoot, '--no-refs']);
+  ok(vUi.status === 0, 'validate.mjs accepts a UI-only audit without .audit/findings.md', vUi.stdout.split('\n').filter((l) => /ERROR/.test(l)).join('\n'));
   fs.writeFileSync(path.join(mf, 'repro.txt'), '# ID | cwd | command\nFND-001 | . | node .audit/probes/p.mjs\nFND-003 | . | manual: open the screen on a phone and look\n');
   const ms0 = node([path.join(kit, 'core/scripts/sweep.mjs'), manWs]);
   ok(ms0.status === 3 && /NEEDS APPROVAL/.test(ms0.stdout) && !/\*\*STILL RED\*\*/.test(ms0.stdout), 'sweep runs nothing until commands are approved (exit 3, NEEDS APPROVAL)', ms0.status + ' ' + ms0.stdout.slice(300, 1100) + ms0.stderr);

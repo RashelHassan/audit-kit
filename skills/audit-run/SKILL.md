@@ -105,6 +105,21 @@ node <skill>/scripts/report.mjs <root>
 node <skill>/scripts/fresh.mjs <root> --write --mark   # records the audited commits for the next re-audit
 ```
 
+Write the findings to `.audit/findings.md` in this shape (one block per bug):
+
+```
+### FND-001 | Short title
+- status: confirmed
+- severity: high
+- where: path/to/file.ts:140
+- evidence: what you read or ran, with the exact lines
+- repro: the command that shows it
+```
+
+Prose is not a report: `validate.mjs` must print zero errors before `report.mjs` runs. If the person
+asked for `FINDINGS.md` at the root, copy `.audit/findings.md` there **after** validation; never write
+only the root copy.
+
 Open `.audit/report.md` and fill the two comment blocks: a five-line executive summary (state of the
 system, the three most important findings, what to do first) and "What I could not verify".
 Tell the person where the report is and give the summary in your reply. Do not paste the report.

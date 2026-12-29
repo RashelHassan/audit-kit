@@ -40,7 +40,9 @@ number is a lower bound.
 
 **What it exposed.** The scorer did not parse `### FND-001 — ...` headings, so it first scored this
 report 0/8. Fixed in `81ad0df`, with a regression test. `--summary` was added so a result can be
-committed without the key's bug summaries.
+committed without the key's bug summaries. The report gate now also rejects a root-only `FINDINGS.md`
+and prose blocks, so the next run tests whether the model follows the skill's path and fields, not
+whether the scorer notices.
 
 **Caveats.** n=1; no arm A or C baseline; the model is the same family as the auditor; the fixture is
 fixed and public in this repo; the transcript check is a path grep, not a sandbox; `confirmed` checks
