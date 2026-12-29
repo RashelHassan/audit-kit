@@ -51,6 +51,9 @@ real. Add it to `answer-key.json` under `acceptable` if it is.
 improve the skill, not the benchmark. The confirmed bar is a starting point: raise it when the skill
 consistently clears it, never lower it to make a release pass.
 
+The no-skill arm is a baseline. It will fail the confirmed bar by design; read its recall and false
+alarms, not its confirmed count.
+
 ## What a score does and does not mean
 
 `score.mjs` matches by **file name plus keywords** (at least two, or one when the bug has only one). A high recall means the report named the right file and used the
@@ -66,4 +69,5 @@ right words. It does not prove the explanation is correct or that a failure was 
 
 ## Results log
 
-Real runs go in [RESULTS.md](RESULTS.md). Nothing is claimed there yet.
+Real runs go in [RESULTS.md](RESULTS.md). The 3-run comparison there is one model and one fixture;
+no multi-model release claim.

@@ -47,5 +47,5 @@ fails when the only report is at the root, so an audit cannot end with an unchec
 
 `node tools/bench-prepare.mjs <out> --runs 3 --label A` makes blind copies; `score.mjs` scores one run;
 `bench-report.mjs` aggregates per arm and fails if any run misses the bar. Real runs go in
-`bench/RESULTS.md`; it holds one pilot, clearly marked, not a release claim. The fixture is fixed, so a
-model can memorise it.
+`bench/RESULTS.md`; it holds the pilot, the compliance run, and the 3-run A/B comparison. One model,
+one fixture; not a multi-model release claim. The fixture is fixed, so a model can memorise it.

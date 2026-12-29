@@ -62,7 +62,7 @@ Same model and fixture, after the report gate (`eb4d6a2`) and the arm B prompt l
 | Name-dumps / ambiguous / weak / duplicates | 0 / 0 / 0 / 6 |
 | Validator | `OK: no errors`; ledger 100% |
 | Source edits | none (`git status` clean in both repos) |
-| Score JSON | `bench/results/B/2026-12-29-deepseek-v4.1-flash-2.json` |
+| Score JSON | `bench/results/B-compliance/2026-12-29-deepseek-v4.1-flash-2.json` |
 
 `node tools/bench-report.mjs bench/results --min-recall 0.75 --min-confirmed 5 --max-false 2`
 → **PASS** for this run.
@@ -78,14 +78,40 @@ from 0 to 7 confirmed as a skill effect: the pilot and this run used different p
 not say "follow the skill's report path and format") and different gates. This is a pipeline
 compliance check, not an A/B measurement.
 
-## Release results
+## 3-run comparison (2026-12-29)
 
-The compliance run above passes the bar, but it is n=1 and has no arm A baseline, so it is not a
-release result. This table stays empty until arm A and three runs per arm exist.
+Three fresh conversations per arm, same model and fixture. A is no skill; B installs the six audit
+skills and adds "use the audit-run skill and follow its report path and format" to the same prompt.
+Every run is a separate conversation; no run saw the answer key or another run's copy.
 
 | date | kit commit | model | arm | runs | recall mean (min–max) | confirmed mean | false alarms mean (max) | notes |
 |---|---|---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — | — | not measured yet |
+| 2026-12-29 | `8c60a9b` | `openhands/deepseek-v4.1-flash` | A (no skill) | 3 | 0.96 (0.88–1.00) | 1.3 | 3.7 (6) | baseline; fails the skill bar by design |
+| 2026-12-29 | `8c60a9b` | `openhands/deepseek-v4.1-flash` | B (`audit-run`) | 3 | 0.88 (0.75–1.00) | 6.7 | 1.3 (2) | passes the bar; 3 fresh conversations |
+
+| run | found | confirmed | recall | false alarms | dumps | weak | duplicates | note |
+|---|---|---|---|---|---|---|---|---|
+| A-1 | 7/8 | 0 | 0.88 | 6 | 0 | 3 | 5 | B6 missed; all found are candidate-only |
+| A-2 | 8/8 | 2 | 1.00 | 3 | 0 | 1 | 11 | B2/B3 confirmed; one decoy rejected |
+| A-3 | 8/8 | 2 | 1.00 | 2 | 3 | 2 | 8 | B2/B3 confirmed; 3 name-dumps |
+| B-1 | 7/8 | 7 | 0.88 | 2 | 0 | 1 | 7 | B4 missed |
+| B-2 | 6/8 | 6 | 0.75 | 1 | 0 | 1 | 5 | B4 and B6 missed |
+| B-3 | 8/8 | 7 | 1.00 | 1 | 1 | 1 | 3 | B6 candidate-only; 1 name-dump |
+
+`node tools/bench-report.mjs bench/results --min-recall 0.75 --min-confirmed 5 --max-false 2`
+→ **FAIL** for arm A (expected: it is the no-skill baseline), **PASS** for B and B-compliance.
+The prior single compliance run is kept under `bench/results/B-compliance` and is not part of the
+three-run B average.
+
+**What the averages say.** Discovery is close: A 0.96, B 0.88. The skill did not improve recall in
+this sample; B-2 missed two bugs that A-2/A-3 found. The difference is the output contract: A 1.3
+confirmed vs B 6.7, A 3.7 false alarms vs B 1.3, A 1.0 name-dumps vs B 0.3. The no-skill reports are
+mostly candidate-only because they do not use the kit's fields or a command/test per finding; A-2/A-3
+get two confirmed (B2/B3) where the prose happens to include a command.
+
+**Caveats.** One model, one fixture, n=3 per arm; the model is the same family as the auditor; the
+fixture is fixed and public in this repo. The recall difference is one bug in one run; do not read
+it as a skill penalty. The confirmed gain is a contract gain, not proof of better discovery.
 
 ## How to fill a row
 

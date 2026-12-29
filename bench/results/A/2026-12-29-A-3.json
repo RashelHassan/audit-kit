@@ -1,0 +1,14 @@
+{
+ "findings": 23,
+ "seeded": 8,
+ "found": 8,
+ "confirmed": 2,
+ "recall": 1,
+ "falseAlarms": 2,
+ "decoyRaised": 0,
+ "decoyRejected": 0,
+ "duplicates": 8,
+ "dumps": 3,
+ "ambiguous": 0,
+ "weak": 2
+}
