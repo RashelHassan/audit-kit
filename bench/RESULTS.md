@@ -19,7 +19,6 @@ One run, one model, one arm. It tests the pipeline; it does not measure the kit.
 | Confirmed (strict) | **0/8** |
 | False alarms | **2** |
 | Name-dumps / ambiguous / weak / duplicates | 0 / 0 / 2 / 5 |
-| Score JSON | `bench/results/B/2026-12-29-deepseek-v4.1-flash-1.json` |
 
 `node tools/bench-report.mjs bench/results --min-recall 0.75 --min-confirmed 5 --max-false 2`
 → **FAIL** (`confirmed 0 < 5`).
@@ -41,14 +40,48 @@ number is a lower bound.
 **What it exposed.** The scorer did not parse `### FND-001 — ...` headings, so it first scored this
 report 0/8. Fixed in `81ad0df`, with a regression test. `--summary` was added so a result can be
 committed without the key's bug summaries. The report gate now also rejects a root-only `FINDINGS.md`
-and prose blocks, so the next run tests whether the model follows the skill's path and fields, not
-whether the scorer notices.
+and prose blocks. The compliance run below tests whether the model follows the skill's path and
+fields, not whether the scorer notices.
 
 **Caveats.** n=1; no arm A or C baseline; the model is the same family as the auditor; the fixture is
 fixed and public in this repo; the transcript check is a path grep, not a sandbox; `confirmed` checks
 for fields, not that a repro runs. Do not quote this as evidence that the skill helps.
 
+### 2026-12-29 — compliance run, arm B (`audit-run`), `openhands/deepseek-v4.1-flash`
+
+Same model and fixture, after the report gate (`eb4d6a2`) and the arm B prompt line. One run.
+
+| | |
+|---|---|
+| Kit revision | `eb4d6a2` |
+| Blind copy | `/tmp/bench-compliance/B-1` (outside the repo; no key, no probes) |
+| Transcript | 42 actions, 1 `invoke_skill` (audit-run), 0 reads outside the copy; `validate.mjs` 7×, `report.mjs` 2× |
+| Recall | **7/8 = 0.88** (missed B5) |
+| Confirmed (strict) | **7/8** |
+| False alarms | **1** (hard-coded webhook secret, not in the key) |
+| Name-dumps / ambiguous / weak / duplicates | 0 / 0 / 0 / 6 |
+| Validator | `OK: no errors`; ledger 100% |
+| Source edits | none (`git status` clean in both repos) |
+| Score JSON | `bench/results/B/2026-12-29-deepseek-v4.1-flash-2.json` |
+
+`node tools/bench-report.mjs bench/results --min-recall 0.75 --min-confirmed 5 --max-false 2`
+→ **PASS** for this run.
+
+**What changed.** The model wrote `.audit/findings.md` in the documented shape, ran `validate.mjs`
+until it passed, ran `report.mjs`, and copied the report to `FINDINGS.md`. The gate/prompt fix did
+what it was meant to do: the same model that wrote prose in the pilot now produced field-valid
+findings.
+
+**What it did not show.** One run, one model, one fixture; the same family as the auditor. B5
+(`expireHolds` leaves `checkout` holds forever) was missed; the pilot found it. Do not read the jump
+from 0 to 7 confirmed as a skill effect: the pilot and this run used different prompts (the pilot did
+not say "follow the skill's report path and format") and different gates. This is a pipeline
+compliance check, not an A/B measurement.
+
 ## Release results
+
+The compliance run above passes the bar, but it is n=1 and has no arm A baseline, so it is not a
+release result. This table stays empty until arm A and three runs per arm exist.
 
 | date | kit commit | model | arm | runs | recall mean (min–max) | confirmed mean | false alarms mean (max) | notes |
 |---|---|---|---|---|---|---|---|---|
