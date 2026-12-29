@@ -253,6 +253,8 @@ try {
   fs.writeFileSync(dash, '# Findings\n\n### FND-001 — High — Discount\n- status: confirmed\n- where: clinic-api/src/router.mjs:1\n- evidence: discount has no role check\n- repro: node .audit/probes/B1.mjs\n');
   const sDash = JSON.parse(node([path.join(kit, 'tools/score.mjs'), dash, '--json']).stdout);
   ok(sDash.found === 1 && sDash.confirmed === 1, 'scorer: accepts an em-dash FND heading', JSON.stringify({ found: sDash.found, confirmed: sDash.confirmed }));
+  const sSum = JSON.parse(node([path.join(kit, 'tools/score.mjs'), fpath, '--summary']).stdout);
+  ok(sSum.found === 8 && sSum.confirmed === 8 && !('detail' in sSum), 'scorer: --summary omits the answer-key detail', JSON.stringify(Object.keys(sSum)));
 
   // 5. a lazy audit (3 bugs), a noisy one (decoys raised, junk), a free-form report
   const lazy = path.join(tmp, 'lazy.md');

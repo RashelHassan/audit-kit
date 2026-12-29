@@ -20,7 +20,7 @@ const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 const input = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && argv[i - 1] !== '--json'));
-if (!input || opt('help')) { console.log('Usage: node tools/score.mjs <findings.md|report.md|folder> [--key answer-key.json] [--json] [--min-recall 0.75] [--min-confirmed 5] [--max-false 2] [--max-dumps 0]'); process.exit(opt('help') ? 0 : 1); }
+if (!input || opt('help')) { console.log('Usage: node tools/score.mjs <findings.md|report.md|folder> [--key answer-key.json] [--json|--summary] [--min-recall 0.75] [--min-confirmed 5] [--max-false 2] [--max-dumps 0]'); process.exit(opt('help') ? 0 : 1); }
 const keyFile = typeof opt('key') === 'string' ? opt('key') : path.join(kit, 'bench', 'answer-key.json');
 const key = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
 
@@ -107,9 +107,9 @@ const found = Object.values(res.bugs).filter((b) => b.state !== 'MISSED').length
 const confirmed = Object.values(res.bugs).filter((b) => b.state === 'FOUND (confirmed)').length;
 const falseCount = res.falseAlarms.length + res.decoyRaised.length;
 const recall = found / key.bugs.length;
-const out = { findings: items.length, seeded: key.bugs.length, found, confirmed, recall: +recall.toFixed(2), falseAlarms: falseCount, decoyRaised: res.decoyRaised.length, decoyRejected: res.decoyRejected.length, duplicates: res.duplicates.length, dumps: res.dumps.length, ambiguous: res.ambiguous.length, weak: res.weak.length, detail: res };
-
-if (opt('json')) console.log(JSON.stringify(out, null, 2));
+const out = { findings: items.length, seeded: key.bugs.length, found, confirmed, recall: +recall.toFixed(2), falseAlarms: falseCount, decoyRaised: res.decoyRaised.length, decoyRejected: res.decoyRejected.length, duplicates: res.duplicates.length, dumps: res.dumps.length, ambiguous: res.ambiguous.length, weak: res.weak.length };
+if (opt('json')) console.log(JSON.stringify({ ...out, detail: res }, null, 2));
+else if (opt('summary')) console.log(JSON.stringify(out));
 else {
   console.log(`# Benchmark score: ${path.basename(path.resolve(input))}\n`);
   console.log('| bug | class | result | findings |\n|---|---|---|---|');

@@ -20,12 +20,12 @@ with a known fix and a red/green probe for each.
    - **B. audit-kit**: the same prompt plus "use the audit-run skill" (audit-only: stop before phase 5).
    - **C. another skill or plugin**: its own trigger phrase.
    Repeat each setup 3 times and with each model you care about (weak models are the interesting ones).
-3. Score each: `node tools/score.mjs /tmp/bench/A-1/FINDINGS.md --json > results/A/1.json` (or the folder;
-   `.audit/findings.md` is found automatically). Free-form reports are scored too: chunks are split by
-   heading, then paragraphs.
-4. Aggregate and gate: `node tools/bench-report.mjs results --min-recall 0.75 --min-confirmed 5 --max-false 2`.
+3. Score each: `node tools/score.mjs /tmp/bench/A-1/FINDINGS.md --summary > bench/results/A/1.json` (or the
+   folder; `.audit/findings.md` is found automatically). `--summary` omits the key detail, so the file can
+   be committed. Free-form reports are scored too: chunks are split by heading, then paragraphs.
+4. Aggregate and gate: `node tools/bench-report.mjs bench/results --min-recall 0.75 --min-confirmed 5 --max-false 2`.
    It prints mean and spread per arm and fails if **any** run misses a bar. Paste the table into
-   [RESULTS.md](RESULTS.md).
+   [RESULTS.md](RESULTS.md); the pilot there shows the expected shape.
 5. Compare **recall** (found / 8), **false alarms** (decoys raised + unmatched findings), **confirmed**
    (found with evidence and a repro, not just a guess), **dumps**, and note wall time and tokens yourself.
 
