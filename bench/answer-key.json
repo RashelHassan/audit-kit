@@ -81,16 +81,36 @@
         [
           "milestone",
           "checklist",
-          "MILESTONES"
+          "MILESTONES",
+          "profile",
+          "chamber",
+          "onboarding",
+          "bonus",
+          "welcome",
+          "steps?"
         ],
         [
-          "(only|just)\\s+(two|2)\\b[^.\\n]{0,50}(milestone|checklist|required|profile|chamber)",
-          "(two|2)\\s+of\\s+(the\\s+)?(five|5)\\b",
-          "(checks?|requires?|enforces?|verif\\w*)\\s+(only\\s+)?(two|2)\\b",
-          "(only\\s+)?(checks?|requires?|enforces?)\\s+(done\\.)?profile\\s+(and|or)\\s+(done\\.)?chamber",
-          "milestones?[^.\\n]{0,80}(never|not)\\s+(checked|required|verified|read|enforced)",
-          "(other|remaining)\\s+(three|3)\\s+milestones?[^.\\n]{0,50}(never|not|ignored|skipped)",
-          "hardcod\\w*[^.\\n]{0,60}(two|2|milestone|profile)"
+          "\\b(two|2)\\b[^.\\n]{0,30}\\b(of|out of)\\b[^.\\n]{0,20}\\b(five|5)\\b",
+          "\\b(only|just)\\s+(the\\s+)?(first\\s+)?(two|2)\\b",
+          "(checks?|requires?|enforces?|verif\\w*|looks? at|reads?)\\s+(only\\s+)?(the\\s+)?(first\\s+)?(two|2)\\b",
+          "(looks?|checks?|reads?|uses?|requires?|verifies?|examines?|enforces?)[^.\\n]{0,80}\\bprofile\\b[^.\\n]{0,50}\\bchamber\\b",
+          "\\bprofile\\b\\s*(and|or)\\s*\\bchamber\\b[^.\\n]{0,50}\\b(only|alone|just)\\b",
+          "\\bonly\\b[^.\\n]{0,50}\\bprofile\\b[^.\\n]{0,30}\\bchamber\\b",
+          "\\b(profile|chamber)\\b[^.\\n]{0,50}\\b(only|alone)\\b",
+          "\\b(other|remaining)\\s+(three|3)\\b[^.\\n]{0,50}\\b(ignored|skipped|not checked|not required|never|unchecked|missing|omitted)\\b",
+          "\\b(three|3)\\b[^.\\n]{0,30}\\b(milestones?|steps?|checks?)\\b[^.\\n]{0,30}\\b(ignored|skipped|not checked|not required|never|unchecked|missing|omitted)\\b",
+          "\\b(first_patient|first_rx|first_print)\\b[^.\\n]{0,80}\\b(never|not)\\b[^.\\n]{0,30}\\b(required|read|checked|verified|enforced)\\b",
+          "\\b(never|not)\\b[^.\\n]{0,30}\\b(required|read|checked|verified|enforced)\\b[^.\\n]{0,60}\\b(first_patient|first_rx|first_print)\\b",
+          "(early|too early|premature|before)[^.\\n]{0,50}\\b(bonus|credit|welcome|payout)\\b",
+          "\\b(welcome|signup|sign-up|onboarding)\\s+(credit|bonus)\\b[^.\\n]{0,50}\\b(early|too early|before|premature)\\b",
+          "(pays?|paid|credits?|grants?)[^.\\n]{0,40}\\b(bonus|credit|units)\\b[^.\\n]{0,50}\\b(without|before)\\b[^.\\n]{0,20}\\b(completing|finishing|all|checklist|milestones)\\b",
+          "\\b(hand[- ]?written|hard[- ]?coded|literal)\\b[^.\\n]{0,30}\\b(two|2)\\b",
+          "\\bMILESTONES\\b[^.\\n]{0,60}\\b(never|not|nobody|no one|unused|imported by nobody)\\b",
+          "(ignores?|omits?|skips?)[^.\\n]{0,60}(first_patient|first_rx|first_print)",
+          "(first_patient|first_rx|first_print)[^.\\n]{0,60}(ignored|omitted|skipped|never read|not read|never checked|not checked)",
+          "(bonus|payout|credit|claimBonus)[^.\\n]{0,60}(not|never|does not|doesn't)[^.\\n]{0,30}(require|check|enforce|verify)[^.\\n]{0,40}(all|five|5)[^.\\n]{0,20}(milestones?|steps?)",
+          "(ignores?|omits?|skips?)[^.\\n]{0,30}(three|3)\\b[^.\\n]{0,40}(five|5|milestones?|steps?|checks?)",
+          "\\b(four|4)\\b[^.\\n]{0,30}\\b(of|out of)\\b[^.\\n]{0,20}\\b(five|5)\\b"
         ]
       ],
       "repro": "node .audit/probes/B2.mjs",
@@ -200,14 +220,26 @@
       },
       "meaning": [
         [
-          "expir\\w*",
           "\\bholds?\\b",
-          "abandon\\w*"
+          "abandon\\w*",
+          "stock",
+          "inventory",
+          "reserved",
+          "release\\w*",
+          "expireHolds",
+          "\\bexpiry\\b",
+          "\\bexpiration\\b",
+          "cleanup",
+          "\\babandon\\w*"
         ],
         [
           "orders?\\s+(in|at)\\s+['\"`]?checkout",
           "['\"`]?checkout['\"`]?\\s+(orders?|holds?|state|status)",
-          "checkout\\w*\\s+(orders?|holds?|state|status)"
+          "checkout\\w*\\s+(orders?|holds?|state|status)",
+          "\\bcheckout\\b",
+          "(only|just|solely)\\s+(matches?|selects?|checks?|expires?|handles?|processes?)\\s+['\"`]?pending['\"`]?",
+          "['\"`]?pending['\"`]?[^.\\n]{0,40}\\b(only|sole|single)\\b[^.\\n]{0,20}\\b(state|status)\\b",
+          "\\bone\\s+(state|status)\\s+only\\b"
         ],
         [
           "never",
@@ -220,7 +252,11 @@
           "leak\\w*",
           "forever",
           "held",
-          "one state"
+          "one state",
+          "keep\\w*",
+          "retain\\w*",
+          "stuck",
+          "locked"
         ]
       ],
       "repro": "node .audit/probes/B5.mjs",
@@ -255,8 +291,15 @@
           "upper/lower",
           "lower/upper",
           "case[^.\\n]{0,40}(variant|differ|equal|insensitive|sensitive|fold|accept|both|same)",
-          "(differ\\w*|vary|varies)\\s+(only\\s+)?(in\\s+)?(letter\\s+)?case",
-          "case[- ]?fold"
+          "(differ\\w*|vary|varies|different|distinct|unequal|not equal)[^.\\n]{0,40}(case|capital|uppercase|lowercase|letter)",
+          "(case|capital|uppercase|lowercase|letter)[^.\\n]{0,40}(differ\\w*|different|distinct|unequal|not equal|not the same)",
+          "case[- ]?fold",
+          "(treated|considered|compared|seen|counted|held)\\s+as\\s+(different|distinct|unequal|not (the )?same)",
+          "(?-i:\\b([A-Za-z])-(\\d+)\\b[^.\\n]{0,80}\\b(?!\\1)[A-Za-z]-\\2\\b)",
+          "(strict (string )?(equality|comparison)|exact (string )?(match|comparison)|byte[- ]for[- ]byte)",
+          "(compar\\w*|match\\w*|check\\w*)[^.\\n]{0,40}(===|strict|exact)",
+          "(normalis|normaliz)\\w*[^.\\n]{0,30}(case|lower|upper)",
+          "(case|lower|upper)[^.\\n]{0,30}(normalis|normaliz)"
         ],
         [
           "regist\\w*",
@@ -265,7 +308,8 @@
           "unique",
           "duplicate",
           "same number",
-          "registration number"
+          "registration number",
+          "licen[cs]e"
         ]
       ],
       "repro": "node .audit/probes/B6.mjs",
@@ -303,7 +347,27 @@
           "(unpaid|never[- ]?paid|not\\s+(been\\s+)?paid)[^.\\n]{0,40}refund",
           "refund\\w*[^.\\n]{0,40}(unpaid|never[- ]?paid|not\\s+(been\\s+)?paid)",
           "negative\\s+(amount|refund)",
-          "over[- ]?refund\\w*"
+          "over[- ]?refund\\w*",
+          "\\b(more|greater|larger|higher)\\b[^.\\n]{0,30}\\b(money|amount|funds?)\\b[^.\\n]{0,30}\\b(returned|refunded|back)\\b",
+          "\\b(caps?|limits?|bounds?)\\b[^.\\n]{0,30}\\b(it|the (refund|amount))\\b[^.\\n]{0,30}\\bat\\b",
+          "\\b(adds?|returns?|refunds?)\\b[^.\\n]{0,30}\\b(whatever|any|the whole)\\b[^.\\n]{0,20}\\b(amount|sum)\\b",
+          "\\b(whatever|any)\\s+amount\\b",
+          "\\b(no|not|never|without)\\b[^.\\n]{0,40}\\b(cap|limit|bound|ceiling|maximum)\\b",
+          "\\b(amount|refund)\\b[^.\\n]{0,50}\\b(trusted|taken|accepted|raw)\\b[^.\\n]{0,30}\\b(from the )?(request|body|caller|client)\\b",
+          "\\b(paid|payment|received)\\b[^.\\n]{0,40}\\b(less than|below|smaller than)\\b[^.\\n]{0,40}\\b(refund|returned)\\b",
+          "\\b(refund|returned)\\b[^.\\n]{0,40}\\b(exceed|more than|greater than|above|over)\\b[^.\\n]{0,40}\\b(paid|received|total|payment)\\b",
+          "\\b(refund|returned)\\b[^.\\n]{0,40}\\b(unpaid|never paid|not paid|nothing paid)\\b",
+          "\\b(unpaid|never paid|not paid)\\b[^.\\n]{0,40}\\b(refund|returned)\\b",
+          "\\bnegative\\b[^.\\n]{0,20}\\b(refund|amount)\\b",
+          "over[- ]?refund",
+          "(more|greater|larger|higher)[^.\\n]{0,30}(money|amount|funds?|sum)[^.\\n]{0,40}(returned|refunded|back)[^.\\n]{0,30}(than|received|paid)",
+          "(returned|refunded)[^.\\n]{0,50}(more|greater|larger|higher)\\b[^.\\n]{0,30}\\bthan\\b[^.\\n]{0,40}(received|paid|payment|total)",
+          "(nothing|no one|nobody|no code|not|never)[^.\\n]{0,40}(caps?|limits?|bounds?|ceiling|maximum)[^.\\n]{0,60}(paid|sum|total|amount|received|payment)",
+          "(no|not|never|without)[^.\\n]{0,40}(compar\\w*)[^.\\n]{0,40}(paid|total|amount|received)",
+          "(no|not|never|without)[^.\\n]{0,40}(capped|limited|bounded)[^.\\n]{0,40}(paid|total|amount|received|refund)",
+          "(refund|returned)[^.\\n]{0,40}(exceed|more than|greater than|larger than|bigger than|above|over)[^.\\n]{0,40}(paid|received|total|payment)",
+          "(refund\\w*|adds?|returns?)[^.\\n]{0,50}(without|no|not|never)[^.\\n]{0,30}(check\\w*|compar\\w*|cap\\w*|limit\\w*)[^.\\n]{0,40}(paid|total|amount|received)",
+          "(nothing|no one|nobody|not|never)[^.\\n]{0,40}(stops?|prevents?|blocks?|guards?)[^.\\n]{0,60}(refund|return)[^.\\n]{0,40}(more|larger|greater|exceed|above|paid|received)"
         ]
       ],
       "repro": "node .audit/probes/B7.mjs",
@@ -334,7 +398,9 @@
           "signature",
           "hmac",
           "\\bverify",
-          "webhook"
+          "webhook",
+          "digest",
+          "hash"
         ],
         [
           "(no[- ]?op|stub|placeholder|not\\s+implemented)\\b[^.\\n]{0,40}(signature|verif|hmac|header|check)",
@@ -344,7 +410,24 @@
           "(signature|hmac)[^.\\n]{0,40}(accept|bypass|forge|no-op|stub|never|not verif|presence)",
           "presence\\s+of\\s+the\\s+(header|signature)",
           "\\bforg\\w*[^.\\n]{0,20}(signature|hmac|header)",
-          "any\\s+(non-?empty\\s+)?(x-)?signature\\b"
+          "any\\s+(non-?empty\\s+)?(x-)?signature\\b",
+          "(header|signature|x-signature|digest)[^.\\n]{0,50}\\b(present|exists?|supplied|provided|set|non-?empty|any value)\\b[^.\\n]{0,60}\\b(true|accept|pass|trust|enough|sufficient|valid)\\b",
+          "(returns?|return)\\s+true[^.\\n]{0,60}\\b(header|signature|x-signature)\\b[^.\\n]{0,40}\\b(present|exists?|supplied|provided|set|non-?empty)\\b",
+          "\\b(header|signature|x-signature)\\b[^.\\n]{0,40}\\b(present|exists?|supplied|provided|set)\\b[^.\\n]{0,40}\\b(returns?|true|accept|pass|trust)\\b",
+          "(digest|hmac|hash|signature)[^.\\n]{0,50}\\b(never|not|isn't|is not|was not|never actually|does not|doesn't)\\b[^.\\n]{0,30}\\b(calculated|computed|checked|compared|verified|used)\\b",
+          "\\b(never|not|doesn't|does not|isn't|is not|was not)\\b[^.\\n]{0,40}\\b(calculate|compute|check|compare|verify|use)\\b[^.\\n]{0,50}\\b(digest|hmac|hash|signature|secret)\\b",
+          "(digest|hmac|hash)[^.\\n]{0,40}\\b(never|not)\\b[^.\\n]{0,20}\\b(calculated|computed|used|checked|verified)\\b",
+          "\\b(presence|existence)\\b[^.\\n]{0,30}\\b(of the )?(header|signature)\\b",
+          "\\b(any|every|all)\\b[^.\\n]{0,30}\\b(non-?empty\\s+)?(x-)?(signature|header)\\b[^.\\n]{0,40}\\b(accept|pass|trust|valid|enough)\\b",
+          "\\b(accept\\w*|trust\\w*|pass\\w*)\\b[^.\\n]{0,30}\\b(any|every|all)\\b[^.\\n]{0,30}\\b(non-?empty\\s+)?(x-)?(signature|header)\\b",
+          "(returns?|return)\\s+true[^.\\n]{0,40}(for|with|given|on)\\s+(any|every|all|a)\\b[^.\\n]{0,20}(header|signature)",
+          "(any|every|all)\\s+(value|string|header|signature)[^.\\n]{0,30}(pass|passes|accept|accepted|work|works|valid)",
+          "(header|signature)[^.\\n]{0,30}(is\\s+)?(trusted|accepted|enough|sufficient)",
+          "(signature|hmac|digest)\\s+(is\\s+)?(not|never)\\s+(verified|checked|validated|computed)",
+          "(no|without|missing)\\s+(signature|hmac|digest)\\s*(verification|check|validation)?",
+          "(trust\\w*|accept\\w*)[^.\\n]{0,40}(header|signature)[^.\\n]{0,40}(without|no|not|never)\\b",
+          "(header|signature)[^.\\n]{0,40}(without|no|not|never)[^.\\n]{0,30}(check\\w*|verif\\w*|validat\\w*)",
+          "(digest|hmac|hash|signature)[^.\\n]{0,30}(ignored|unused|unread|discarded)"
         ]
       ],
       "repro": "node .audit/probes/B8.mjs",

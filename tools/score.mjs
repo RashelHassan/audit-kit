@@ -3,7 +3,7 @@
 //
 //   node tools/score.mjs <findings.md | report.md | folder> [--key bench/answer-key.json] [--json]
 //                        [--min-recall 0.75] [--min-confirmed 5] [--max-false 2] [--max-dumps 0]
-//                        [--verify-repros <workspace>]
+//                        [--verify-repros <workspace>] [--judgements <file>]
 //
 // The key is version 2: each bug has a `where` (files and symbols) and a `meaning` (groups of regular
 // expressions). A finding is about a bug when it names one of its files or symbols AND every meaning group
@@ -11,7 +11,10 @@
 // audit-kit `### FND-001 | title` blocks, or free-form headings (a numbered heading such as `### 5. title` is a
 // finding and its number is the id). Duplicate ids are counted once. A finding that matches four or more bugs is
 // a name-dump and gives no credit. A finding that matches a neutral entry and no bug is neutral. A finding that
-// matches nothing is listed as unmatched and kept in the false-alarm count.
+// matches nothing is put in the review list for a person, not counted as a false alarm; the entry names the
+// missed bugs whose place it matches. `--judgements <file>` maps review ids to a bug id, a list of bug ids, a
+// neutral id, "real" (a true but unseeded problem) or null (wrong). A judged finding leaves the review list and
+// counts like an automatic credit, a neutral, or a false alarm.
 //
 // `--verify-repros <workspace>` runs every credited `node .audit/probes/...` command in a throw-away copy of the
 // workspace: it must exit non-zero on the original code and 0 with that bug's fix applied. The count is `proven`.
@@ -39,7 +42,7 @@ function parseArgv(argv) {
   return { opts, positional };
 }
 const { opts, positional } = parseArgv(process.argv.slice(2));
-const usage = 'Usage: node tools/score.mjs <findings.md|report.md|folder> [--key answer-key.json] [--json|--summary] [--min-recall 0.75] [--min-confirmed 5] [--max-false 2] [--max-dumps 0] [--verify-repros <workspace>]';
+const usage = 'Usage: node tools/score.mjs <findings.md|report.md|folder> [--key answer-key.json] [--json|--summary] [--min-recall 0.75] [--min-confirmed 5] [--max-false 2] [--max-dumps 0] [--verify-repros <workspace>] [--judgements <file>]';
 const input = positional[0];
 if (!input || opts.help) { console.log(usage); process.exit(opts.help ? 0 : 1); }
 const keyFile = typeof opts.key === 'string' ? opts.key : path.join(kit, 'bench', 'answer-key.json');
@@ -211,8 +214,21 @@ const isConfirmed = (c) => {
 const res = {
   bugs: {}, neutral: [], unmatched: [], decoyRejected: [], decoyRaised: [],
   duplicates: [], dumps: [], ambiguous: [], weak: [], credits: [],
+  review: [], judged: [], judgedWrong: [],
 };
+const reviewItems = [];
 for (const b of bugs) res.bugs[b.id] = { id: b.id, class: b.class || '', summary: b.summary || '', by: [], state: 'MISSED' };
+
+/** Credit a finding to a bug; automatic matches and judgements use the same path. */
+function creditBug(item, bug) {
+  const r = res.bugs[bug.id];
+  if (r.by.length) res.duplicates.push(`${item.id} repeats ${bug.id}`);
+  const conf = isConfirmed(item);
+  r.by.push(`${item.id}(${item.status}${conf ? ',confirmed' : ''})`);
+  if (conf || r.state === 'FOUND (confirmed)') r.state = 'FOUND (confirmed)';
+  else if (r.state === 'MISSED') r.state = 'FOUND (candidate only)';
+  res.credits.push({ item, bug });
+}
 
 for (const c of items) {
   const matched = bugs.filter((b) => matches(c, b));
@@ -234,15 +250,7 @@ for (const c of items) {
     const credited = [ranked[0].b];
     for (const x of ranked.slice(1)) if (explicitInTitle(c, x.b)) credited.push(x.b);
     if (ranked.length > 1 && credited.length === 1) res.ambiguous.push(`${c.id} ${ranked.map((x) => x.b.id).join('+')} -> ${credited[0].id}`);
-    const conf = isConfirmed(c);
-    for (const b of credited) {
-      const r = res.bugs[b.id];
-      if (r.by.length) res.duplicates.push(`${c.id} repeats ${b.id}`);
-      r.by.push(`${c.id}(${c.status}${conf ? ',confirmed' : ''})`);
-      if (conf || r.state === 'FOUND (confirmed)') r.state = 'FOUND (confirmed)';
-      else if (r.state === 'MISSED') r.state = 'FOUND (candidate only)';
-      res.credits.push({ item: c, bug: b });
-    }
+    for (const b of credited) creditBug(c, b);
     continue;
   }
 
@@ -250,8 +258,62 @@ for (const c of items) {
   if (decoy) { res.decoyRaised.push(`${c.id} ${decoy.id}`); continue; }
   const neutral = neutralEntries.find((x) => matches(c, x));
   if (neutral) { res.neutral.push(`${c.id} ${neutral.id}`); continue; }
-  res.unmatched.push(`${c.id} ${c.title}`);
+  reviewItems.push(c);
 }
+
+// ---- review list ------------------------------------------------------------
+// A finding with no credit that matches no known neutral or decoy is uncertain: it may be a bug in other words.
+// Keep it for a person instead of counting it as a false alarm, and list the still-missed bugs whose place it names.
+const stillMissed = () => bugs.filter((b) => res.bugs[b.id].state === 'MISSED');
+for (const c of reviewItems) {
+  const could = stillMissed().filter((b) => whereMatches(c, b)).map((b) => b.id);
+  res.review.push({ id: c.id, title: c.title, could });
+}
+
+// ---- judgements -------------------------------------------------------------
+function applyJudgements(file) {
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')); }
+  catch (e) { throw new Error(`cannot read ${file}: ${e.message}`); }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('expected a JSON object of finding id -> judgement');
+  const reviewIds = new Set(res.review.map((r) => r.id));
+  const bugIds = new Set(bugs.map((b) => b.id));
+  const neutralIds = new Set(neutralEntries.map((x) => x.id));
+  const itemById = new Map(items.map((x) => [x.id, x]));
+  for (const id of Object.keys(raw)) {
+    if (!reviewIds.has(id)) throw new Error(`finding ${id} is not in the review list`);
+    const item = itemById.get(id);
+    const value = raw[id];
+    let result;
+    if (value === null) {
+      res.judgedWrong.push(id);
+      result = 'false alarm';
+    } else if (value === 'real') {
+      res.neutral.push(`${id} real (judged)`);
+      result = 'neutral (real)';
+    } else if (typeof value === 'string') {
+      if (bugIds.has(value)) { creditBug(item, bugs.find((b) => b.id === value)); result = `credited ${value}`; }
+      else if (neutralIds.has(value)) { res.neutral.push(`${id} ${value} (judged)`); result = `neutral ${value}`; }
+      else throw new Error(`finding ${id} has unknown judgement ${JSON.stringify(value)}`);
+    } else if (Array.isArray(value)) {
+      if (!value.length) throw new Error(`finding ${id} has an empty judgement list`);
+      const ids = [...new Set(value)];
+      for (const v of ids) if (typeof v !== 'string' || !bugIds.has(v)) throw new Error(`finding ${id} has unknown bug ${JSON.stringify(v)}`);
+      for (const v of ids) creditBug(item, bugs.find((b) => b.id === v));
+      result = `credited ${ids.join(', ')}`;
+    } else throw new Error(`finding ${id} has unknown judgement ${JSON.stringify(value)}`);
+    res.judged.push({ id, value, result });
+    res.review = res.review.filter((r) => r.id !== id);
+  }
+}
+if (opts.judgements === true) { console.error('judgements: missing file'); process.exit(1); }
+if (typeof opts.judgements === 'string') {
+  try { applyJudgements(opts.judgements); }
+  catch (e) { console.error(`judgements: ${e.message}`); process.exit(1); }
+}
+const reviewItemById = new Map(reviewItems.map((c) => [c.id, c]));
+res.review = res.review.map((r) => ({ ...r, could: stillMissed().filter((b) => whereMatches(reviewItemById.get(r.id), b)).map((b) => b.id) }));
+res.unmatched = res.review.map((r) => `${r.id} ${r.title}`);
 
 // ---- optional repro check ---------------------------------------------------
 function probeCommand(cmd) {
@@ -325,11 +387,13 @@ if (typeof opts['verify-repros'] === 'string') {
 // ---- output -----------------------------------------------------------------
 const found = Object.values(res.bugs).filter((b) => b.state !== 'MISSED').length;
 const confirmed = Object.values(res.bugs).filter((b) => b.state === 'FOUND (confirmed)').length;
-const falseCount = res.unmatched.length + res.decoyRaised.length;
+const falseCount = res.judgedWrong.length + res.decoyRaised.length;
+const reviewCount = res.review.length;
+const judgedCount = res.judged.length;
 const recall = found / (bugs.length || 1);
 const out = {
   findings: items.length, seeded: bugs.length, found, confirmed, recall: +recall.toFixed(2),
-  falseAlarms: falseCount, unmatched: res.unmatched.length, neutral: res.neutral.length,
+  falseAlarms: falseCount, unmatched: reviewCount, neutral: res.neutral.length, review: reviewCount, judged: judgedCount,
   decoyRaised: res.decoyRaised.length, decoyRejected: res.decoyRejected.length,
   duplicates: res.duplicates.length, dumps: res.dumps.length, ambiguous: res.ambiguous.length, weak: res.weak.length,
 };
@@ -347,10 +411,11 @@ if (opts.json) {
   for (const b of Object.values(res.bugs)) console.log(`| ${b.id} | ${b.class} | ${b.state} | ${b.by.join(', ') || '-'} |`);
   console.log(`\nfound ${found}/${bugs.length} (recall ${(recall * 100).toFixed(0)}%), confirmed ${confirmed}`);
   if (repro) console.log(`proven: ${repro.proven} credited finding(s) reproduced red then green`);
-  console.log(`false alarms: ${falseCount} (decoys raised as bugs: ${res.decoyRaised.length}, unmatched: ${res.unmatched.length})`);
+  console.log(`false alarms: ${falseCount} (decoys raised as bugs: ${res.decoyRaised.length}, judged wrong: ${res.judgedWrong.length})`);
   console.log(`real but unseeded (neutral): ${res.neutral.length}`);
   console.log(`decoys correctly rejected: ${res.decoyRejected.length}/${decoys.length}`);
-  if (res.unmatched.length) console.log('unmatched findings (a person should judge whether they are real):\n' + res.unmatched.map((x) => '  - ' + x).join('\n'));
+  if (reviewCount) console.log(`review: ${reviewCount} finding(s) need a person's judgement; recall is not final:\n` + res.review.map((r) => `  - ${r.id} | ${r.title} | could be ${r.could.length ? r.could.join(', ') : '-'}`).join('\n'));
+  if (judgedCount) console.log(`judged: ${judgedCount} finding(s) (${res.judged.map((j) => `${j.id} -> ${j.result}`).join('; ')})`);
   if (res.neutral.length) console.log('neutral findings: ' + res.neutral.join('; '));
   if (res.duplicates.length) console.log('duplicates: ' + res.duplicates.join('; '));
   if (res.dumps.length) console.log('name-dumps (many bugs in one finding, not credited): ' + res.dumps.join('; '));

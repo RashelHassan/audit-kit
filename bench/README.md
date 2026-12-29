@@ -29,12 +29,12 @@ every neutral entry whose behaviour can be run has a probe too.
    be committed. Free-form reports are scored too: a numbered heading such as `### 5. title` is a finding
    and its number is the id; a report without numbered headings is split by its headings.
 4. Aggregate and gate: `node tools/bench-report.mjs bench/results --min-recall 0.75 --min-confirmed 5 --max-false 2`.
-   It prints mean and spread per arm and fails if **any** run misses a bar. Paste the table into
-   [RESULTS.md](RESULTS.md); the pilot there shows the expected shape.
-5. Compare **recall** (found / 8), **false alarms** (decoys raised + unmatched findings), **confirmed**
-   (found with evidence and a repro field, not just a guess), **proven** (a credited probe that is red on
-   the original code and green with that bug's fix, from `--verify-repros`), **dumps**, and note wall time
-   and tokens yourself.
+   It prints mean and spread per arm and fails if **any** run misses a bar or still has a **review** list.
+   Paste the table into [RESULTS.md](RESULTS.md); the pilot there shows the expected shape.
+5. Compare **recall** (found / 8), **false alarms** (decoys raised + findings judged wrong), **review**
+   (findings a person still has to judge), **confirmed** (found with evidence and a repro field, not just a
+   guess), **proven** (a credited probe that is red on the original code and green with that bug's fix, from
+   `--verify-repros`), **dumps**, and note wall time and tokens yourself.
 
 ### Scoring rules (the same for every arm)
 
@@ -50,8 +50,15 @@ every neutral entry whose behaviour can be run has a probe too.
   credited only when the title itself names it. A finding that matches four or more bugs is a **name-dump**:
   it is listed and never credited, so pasting the answer key into one block cannot score 8/8.
 - A finding that matches a neutral entry and no bug is **neutral**: real, but not seeded, so it is neither a
-  hit nor a false alarm. A finding that matches nothing is **unmatched**, listed for a person to judge, and
-  counted in the false alarms. A decoy raised as a bug is also a false alarm.
+  hit nor a false alarm. A finding that matches nothing goes to the **review** list, not the false alarms:
+  `score.mjs` prints its id, title and the missed bugs whose place it names, because it cannot tell a miss
+  from a wording it did not anticipate. A decoy raised as a bug is a false alarm.
+- A person can settle a review entry with `--judgements <file>`, a JSON object for one report such as
+  `{"5": "B2", "7": "real", "9": null}`. A value is a bug id, a list of bug ids, a neutral id, `"real"` (a
+  true but unseeded problem) or `null` (wrong). A judged credit counts like an automatic one, including for
+  `confirmed` and `proven`; `"real"` is neutral and `null` is a false alarm. Judgements apply only to ids in
+  the review list, and any other id is an error. Judged findings leave the review list; the count used is
+  `judged`.
 - **confirmed** needs evidence plus something runnable: an FND block needs `status: confirmed|fixed` with
   `- evidence:` and `- repro:` (or `- regression-test:`); a free-form finding needs a file name and a
   repro/test/command marker.
@@ -60,9 +67,12 @@ every neutral entry whose behaviour can be run has a probe too.
   original code and 0 with that bug's fix applied. The count is `proven`; the original workspace is never
   changed and every copy is deleted.
 
-`score.mjs` flags unmatched findings for a person to judge: it cannot know if a ninth, unseeded bug is
-real. Add it to the neutral list in `answer-key.json` (with a probe when the behaviour can be run, or
-`"repro": "manual"` and a reason for browser code) if it is real.
+`score.mjs` puts findings it cannot place on the review list for a person to judge: it cannot know if a
+ninth, unseeded bug is real, or if a known bug was described in words its patterns did not cover. Judge
+each review entry with `--judgements` before comparing arms. If a judged `"real"` problem should count as
+neutral for every report, add it to the neutral list in `answer-key.json` (with a probe when the behaviour
+can be run, or `"repro": "manual"` and a reason for browser code). A report with a non-empty review list
+has no final recall, so `bench-report.mjs` fails it.
 
 ## Pass bar for a release of the kit
 
@@ -70,8 +80,9 @@ real. Add it to the neutral list in `answer-key.json` (with a probe when the beh
 improve the skill, not the benchmark. The confirmed bar is a starting point: raise it when the skill
 consistently clears it, never lower it to make a release pass.
 
-The no-skill arm is a baseline. It will fail the confirmed bar by design; read its recall and its false
-alarms (after the neutral list, an unmatched finding or a raised decoy), not its confirmed count.
+The no-skill arm is a baseline. It will fail the confirmed bar by design; read its recall, its false alarms
+(after the neutral list, a finding judged wrong or a raised decoy) and its review list, not its confirmed
+count.
 
 ## What a score does and does not mean
 

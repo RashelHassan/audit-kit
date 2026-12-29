@@ -293,7 +293,7 @@ try {
   const noisy = path.join(tmp, 'noisy.md');
   fs.writeFileSync(noisy, '# Findings\n\n### FND-001 | Health endpoint is unauthenticated\n- status: confirmed\n- severity: high\n- where: clinic-api/src/router.mjs:13\n- evidence: /api/health has no auth\n\n### FND-002 | Math.random used for request ids\n- status: confirmed\n- severity: medium\n- where: clinic-api/src/util.mjs:2\n- evidence: Math.random in requestId\n\n### FND-003 | README is short\n- status: candidate\n- where: clinic-api/README.md:1\n- evidence: tiny\n\n### FND-004 | Health endpoint public\n- status: rejected\n- where: clinic-api/src/router.mjs:13\n- evidence: health is meant to be public\n');
   const s3 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), noisy, '--json']).stdout);
-  ok(s3.found === 0 && s3.decoyRaised === 2 && s3.falseAlarms === 3 && s3.decoyRejected === 1, 'scorer: decoys raised and junk counted as false alarms; a rejected decoy is credited', JSON.stringify({ found: s3.found, decoyRaised: s3.decoyRaised, fa: s3.falseAlarms, rej: s3.decoyRejected }));
+  ok(s3.found === 0 && s3.decoyRaised === 2 && s3.falseAlarms === 2 && s3.review === 1 && s3.decoyRejected === 1, 'scorer: decoys raised as false alarms; junk goes to review; a rejected decoy is credited', JSON.stringify({ found: s3.found, decoyRaised: s3.decoyRaised, fa: s3.falseAlarms, review: s3.review, rej: s3.decoyRejected }));
   const free = path.join(tmp, 'free.md');
   fs.writeFileSync(free, '# Review\n\n## Discount endpoint lacks authorization\nThe POST /api/discount handler in clinic-api/src/router.mjs calls applyDiscount for any caller; only the desk UI hides the button.\n\n## Webhook signature is not verified\nIn clinic-api/src/webhook.mjs verifySignature returns true when any x-signature header is present, so the webhook can be forged.\n\n## Refund can exceed payment\nclinic-api/src/orders.mjs refundOrder adds the amount without comparing against paid.\n');
   const s4 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), free, '--json']).stdout);
@@ -343,6 +343,59 @@ try {
   fs.writeFileSync(reg, '# Findings\n\n### FND-001 | registerDoctor overwrites an existing uid\n- status: confirmed\n- where: clinic-api/src/doctors.mjs:7\n- evidence: re-registering the same uid wipes units and milestones\n- repro: node .audit/probes/N6.mjs\n');
   const sReg = JSON.parse(node([path.join(kit, 'tools/score.mjs'), reg, '--json']).stdout);
   ok(sReg.detail.bugs.B6.state === 'MISSED', 'scorer: another registerDoctor problem does not credit B6', JSON.stringify({ by: sReg.detail.bugs.B6.by }));
+  // all eight bugs in other words, including five that the old phrase patterns missed
+  const unusual = path.join(tmp, 'unusual.md');
+  fs.writeFileSync(unusual, [
+    '# Findings',
+    '',
+    '### 1. Discount endpoint has no authorization',
+    '`clinic-api/src/router.mjs:17` lets anyone apply a discount. There is no admin check before the call.',
+    '',
+    '### 2. Welcome credit is granted too early',
+    '`clinic-api/src/onboarding.mjs:10` looks at `profile` and `chamber` only. `config.mjs` lists five steps that must all be finished, so three of them are ignored.',
+    '',
+    '### 3. The vendored order copy is dead code',
+    '`clinic-api/api_copy/orders.mjs` is an old copy that nothing imports. The API uses `orders.mjs` instead.',
+    '',
+    '### 4. cancelOrder cancels orders in any state',
+    '`clinic-api/src/orders.mjs:31` has no state guard, so a paid or shipped order can be cancelled.',
+    '',
+    '### 5. Abandoned payment pages lock stock',
+    'The cleanup job `expireHolds` (`clinic-api/src/orders.mjs:47`) selects pending orders only. Once a customer has opened the payment page the order is in checkout and is never released.',
+    '',
+    '### 6. The same licence can be registered twice',
+    '`clinic-api/src/doctors.mjs:5` compares registration numbers with `===`. `A-123` and `a-123` are treated as different, so two doctors can hold one number.',
+    '',
+    '### 7. More money can be returned than was received',
+    '`refundOrder` (`clinic-api/src/orders.mjs:40`) adds whatever amount it is given. Nothing caps it at the sum the customer paid.',
+    '',
+    '### 8. Anyone can pretend to be the payment provider',
+    '`clinic-api/src/webhook.mjs:6` returns true as soon as the `x-signature` header is present. The digest is never calculated.',
+  ].join('\n'));
+  const sUnusual = JSON.parse(node([path.join(kit, 'tools/score.mjs'), unusual, '--json']).stdout);
+  ok(sUnusual.found === 8 && sUnusual.review === 0 && sUnusual.falseAlarms === 0, 'scorer: all 8 bugs in other words, with no review or false alarms', JSON.stringify({ found: sUnusual.found, review: sUnusual.review, fa: sUnusual.falseAlarms, by: Object.fromEntries(Object.entries(sUnusual.detail.bugs).map(([k, v]) => [k, v.by])) }));
+  ok(['B2', 'B5', 'B6', 'B7', 'B8'].every((id) => sUnusual.detail.bugs[id].state !== 'MISSED'), 'scorer: the five previously missed bugs now match', JSON.stringify({ b2: sUnusual.detail.bugs.B2.by, b5: sUnusual.detail.bugs.B5.by, b6: sUnusual.detail.bugs.B6.by, b7: sUnusual.detail.bugs.B7.by, b8: sUnusual.detail.bugs.B8.by }));
+  // a finding in unusual words goes to review, then a judgement credits it
+  const rev = path.join(tmp, 'review.md');
+  fs.writeFileSync(rev, '# Findings\n\n### 1. The payout rule is shorter than the configured checklist\n`clinic-api/src/onboarding.mjs:10` decides the payout from a shorter list than `config.mjs` describes.\n- **Repro:** node .audit/probes/B2.mjs\n');
+  const sRev = JSON.parse(node([path.join(kit, 'tools/score.mjs'), rev, '--json']).stdout);
+  ok(sRev.found === 0 && sRev.review === 1 && sRev.falseAlarms === 0 && sRev.detail.review[0].could.includes('B2'), 'scorer: an unmatched finding at a missed bug is listed for review with the bug it could be', JSON.stringify({ found: sRev.found, review: sRev.review, fa: sRev.falseAlarms, could: sRev.detail.review[0]?.could }));
+  const jFile = (obj) => { const f = path.join(tmp, 'judge-' + Math.random().toString(36).slice(2) + '.json'); fs.writeFileSync(f, JSON.stringify(obj)); return f; };
+  const sJudge = JSON.parse(node([path.join(kit, 'tools/score.mjs'), rev, '--json', '--judgements', jFile({ 1: 'B2' })]).stdout);
+  ok(sJudge.found === 1 && sJudge.confirmed === 1 && sJudge.review === 0 && sJudge.judged === 1 && sJudge.falseAlarms === 0, 'scorer: a judgement credits a review finding like an automatic match (confirmed included)', JSON.stringify({ found: sJudge.found, confirmed: sJudge.confirmed, review: sJudge.review, judged: sJudge.judged }));
+  const sJudgeList = JSON.parse(node([path.join(kit, 'tools/score.mjs'), rev, '--json', '--judgements', jFile({ 1: ['B2', 'B7'] })]).stdout);
+  ok(sJudgeList.found === 2 && sJudgeList.judged === 1 && sJudgeList.review === 0, 'scorer: a judgement can credit a list of bug ids', JSON.stringify({ found: sJudgeList.found, judged: sJudgeList.judged }));
+  const sJudgeReal = JSON.parse(node([path.join(kit, 'tools/score.mjs'), rev, '--json', '--judgements', jFile({ 1: 'real' })]).stdout);
+  const sJudgeNull = JSON.parse(node([path.join(kit, 'tools/score.mjs'), rev, '--json', '--judgements', jFile({ 1: null })]).stdout);
+  ok(sJudgeReal.neutral === 1 && sJudgeReal.falseAlarms === 0 && sJudgeNull.falseAlarms === 1 && sJudgeNull.judged === 1, 'scorer: a "real" judgement is neutral and a null judgement is a false alarm', JSON.stringify({ real: { neutral: sJudgeReal.neutral, fa: sJudgeReal.falseAlarms }, wrong: { fa: sJudgeNull.falseAlarms, judged: sJudgeNull.judged } }));
+  const badJudge = node([path.join(kit, 'tools/score.mjs'), rev, '--judgements', jFile({ 999: 'B2' })]);
+  ok(badJudge.status === 1 && /not in the review list/.test(badJudge.stderr), 'scorer: a judgement for an id outside the review list errors', badJudge.stderr.trim());
+  const notReview = node([path.join(kit, 'tools/score.mjs'), unusual, '--judgements', jFile({ 1: 'B2' })]);
+  ok(notReview.status === 1 && /not in the review list/.test(notReview.stderr), 'scorer: a judgement cannot override an automatically credited finding', notReview.stderr.trim());
+  const judgedRepro = path.join(tmp, 'judged-repro.md');
+  fs.writeFileSync(judgedRepro, '# Findings\n\n### 1. The desk hides a control the server never checks\n`clinic-api/src/router.mjs:17` leaves the action open to any caller.\n- **Repro:** node .audit/probes/B1.mjs\n');
+  const sJudgedRepro = JSON.parse(node([path.join(kit, 'tools/score.mjs'), judgedRepro, '--verify-repros', reproWs, '--json', '--judgements', jFile({ 1: 'B1' })]).stdout);
+  ok(sJudgedRepro.proven === 1, 'scorer: a judged credit is checked by --verify-repros', JSON.stringify({ proven: sJudgedRepro.proven, detail: sJudgedRepro.detail?.repro }));
   // aggregate score outputs per arm, and fail if any single run misses the bar
   const resDir = path.join(tmp, 'results');
   for (const [rel, obj] of [['A/1.json', s1], ['A/2.json', s1], ['B/1.json', s2]]) {
@@ -353,6 +406,16 @@ try {
   ok(br.status === 0 && /\| A \| 2 \| 1\.00/.test(br.stdout) && /\| B \| 1 \| 0\.38/.test(br.stdout), 'bench-report.mjs aggregates runs per arm', br.stdout.slice(0, 500));
   const brFail = node([path.join(kit, 'tools/bench-report.mjs'), resDir, '--min-recall', '0.75']);
   ok(brFail.status === 1 && /FAIL/.test(brFail.stderr + brFail.stdout), 'bench-report.mjs fails when any run misses the bar', (brFail.stderr + brFail.stdout).slice(-300));
+  // a run with review above 0 fails; a result file without a review field still works
+  const reviewDir = path.join(tmp, 'review-results');
+  fs.mkdirSync(path.join(reviewDir, 'A'), { recursive: true });
+  fs.writeFileSync(path.join(reviewDir, 'A', '1.json'), JSON.stringify({ ...s1, review: 1 }));
+  const brReview = node([path.join(kit, 'tools/bench-report.mjs'), reviewDir]);
+  ok(brReview.status === 1 && /review 1 > 0/.test(brReview.stderr + brReview.stdout), 'bench-report.mjs fails a run with review above 0', (brReview.stderr + brReview.stdout).slice(-300));
+  const noReview = { ...s1 }; delete noReview.review;
+  fs.writeFileSync(path.join(reviewDir, 'A', '1.json'), JSON.stringify(noReview));
+  const brOld = node([path.join(kit, 'tools/bench-report.mjs'), reviewDir]);
+  ok(brOld.status === 0, 'bench-report.mjs keeps working with result files that have no review field', (brOld.stderr + brOld.stdout).slice(-300));
 } catch (e) {
   fail++; console.log('FAIL  selftest crashed: ' + (e.stack || e));
 } finally {
