@@ -28,7 +28,7 @@ This audit builds the map first, then hunts against it, then fixes with a safety
 - `<skill>` means the folder that contains this SKILL.md. Scripts are in `core/scripts/`.
 - Run scripts with `node` (Node 18+) or `bun`. No install step. They work on Windows, macOS and Linux.
 - `<root>` is the folder that contains the repos (or the repo itself when there is one).
-- All audit files go in `<root>/.audit/`. Formats are in `<skill>/references/formats.md`.
+- All audit files go in `<root>/.audit/`. Formats are in the "formats" section of REFERENCE MATERIAL.
 
 ## Step 1. Find out where you are
 
@@ -142,7 +142,7 @@ can break them.
 
 Scripts are in `core/scripts/` (`<skill>` = the folder containing this SKILL.md). Run with
 `node`. `<root>` is the folder containing the repos. Output goes to `<root>/.audit/`.
-File formats: "formats" in REFERENCE MATERIAL. If `.audit/STATE.md` does not exist, create it first:
+File formats: the "formats" section of REFERENCE MATERIAL. If `.audit/STATE.md` does not exist, create it first:
 `node core/scripts/init.mjs <root>`.
 
 ## Phase 0. Recon and baseline
@@ -163,7 +163,7 @@ File formats: "formats" in REFERENCE MATERIAL. If `.audit/STATE.md` does not exi
 
 1. `node core/scripts/relations.mjs <root>` writes `relations.candidates.md`. Every row is a lead.
 2. For each row: open **both ends**. Keep it only if they really talk to each other. Write a `REL-###`
-   block in `relations.md` (format in "formats" in REFERENCE MATERIAL) with the contract: request, response,
+   block in `relations.md` (format in the "formats" section of REFERENCE MATERIAL) with the contract: request, response,
    errors, who owns the shape. Drop rows you cannot confirm.
 3. Then look for what the script cannot see. Read the code for each item and add a REL block:
    - Shared database: which repo creates, reads, updates, deletes each collection/table? Where are
@@ -179,7 +179,7 @@ File formats: "formats" in REFERENCE MATERIAL. If `.audit/STATE.md` does not exi
 
 ## Phase 2. Workflows
 
-A workflow is one journey through the system, traced to the code. See "mapping-guide" in REFERENCE MATERIAL
+A workflow is one journey through the system, traced to the code. See the "mapping-guide" section of REFERENCE MATERIAL
 for how to choose and trace them.
 
 1. Choose workflows (profile quick: 3 to 5; standard: 8 to 15; deep: all you can find). Always include
@@ -199,7 +199,7 @@ An invariant is a rule that must always be true. Most serious bugs are an invari
 way to break it than the author thought of.
 
 1. From the workflows and data stores, write 10 to 30 `INV-###` blocks in `invariants.md`. Good
-   examples are in "mapping-guide" in REFERENCE MATERIAL. Each has: the rule, **enforced-at** (file:line and
+   examples are in the "mapping-guide" section of REFERENCE MATERIAL. Each has: the rule, **enforced-at** (file:line and
    layer: UI, server, database rules), **bypass-paths**, and **check** (a command, test, or probe).
 2. **Bypass-paths is the important part.** For each invariant, find *every* code path that can write
    the protected data. Search for the collection/table name and list each writer: client code,
@@ -232,7 +232,7 @@ must survive a second look. This is what separates a hunt from "I read some code
 
 Prerequisite: `.audit/` has `inventory.md`, `relations.md`, `workflows.md`, `invariants.md` and a
 `ledger.md` with units. If not, run **audit-map** first.
-`<skill>` = the folder containing this SKILL.md. Formats: "formats" in REFERENCE MATERIAL.
+`<skill>` = the folder containing this SKILL.md. Formats: the "formats" section of REFERENCE MATERIAL.
 
 ## The loop (one unit per pass)
 
@@ -246,10 +246,10 @@ the invariants that name this unit. Open the REL blocks for every repo boundary 
 unit is more than about 600 lines, split the ledger row and take one part.
 
 ### 3. Apply the checklist
-Go through **every class** in "bug-classes" in REFERENCE MATERIAL, in order. For each class answer its
+Go through **every class** in the "bug-classes" section of REFERENCE MATERIAL, in order. For each class answer its
 questions for this unit. Skipping a class is allowed only if you write "n/a: reason" in your notes.
 Quick profile: only the starred classes. Deep profile: all classes plus the stack hints in
-"stack-hints" in REFERENCE MATERIAL.
+the "stack-hints" section of REFERENCE MATERIAL.
 
 Then, for each invariant that mentions this unit, **walk each bypass-path** and ask: can this path
 break the rule? Walk each workflow **failure-point**: what state is left behind?
@@ -262,7 +262,7 @@ Duplicate check: search `findings.md` for the same `where` or class before addin
 ### 5. Verify every candidate (the second pass)
 Do this for each candidate, ideally with a fresh subagent that has not seen your reasoning (give it
 only the claim and the file paths). With no subagent, close your notes, re-read the lines from
-scratch and try to **disprove** the claim. "verifier-prompt" in REFERENCE MATERIAL is a ready prompt for that subagent.
+scratch and try to **disprove** the claim. the "verifier-prompt" section of REFERENCE MATERIAL is a ready prompt for that subagent.
 
 1. Restate the claim as one sentence: "An actor X can do Y, which causes Z."
 2. Find the exact lines. Quote them in `evidence`.
@@ -324,7 +324,7 @@ Ask yourself of every `confirmed` finding: does it **fully defeat** the intended
 ## Parallel work (only if your tool has subagents)
 
 Give each subagent one unit and only: the unit's files, its workflow and invariant blocks, and
-"bug-classes" in REFERENCE MATERIAL. Tell it to write candidates to a separate file, not `findings.md`, and
+the "bug-classes" section of REFERENCE MATERIAL. Tell it to write candidates to a separate file, not `findings.md`, and
 merge them yourself (number the IDs, drop duplicates). Use a different subagent for verification.
 
 

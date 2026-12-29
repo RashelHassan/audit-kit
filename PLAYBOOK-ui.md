@@ -21,8 +21,8 @@ is wrong. This skill does both, and it is honest about what it could not see.
 `<skill>` = the folder containing this SKILL.md. `<repo>` = the app's repo. Run scripts with `node`
 (18+). Output goes to `<repo>/.audit/ui/` (or `<root>/.audit/ui/` when it sits beside a bug-hunt audit); the scripts
 add `.audit/` to the repo's local-only git exclude, so nothing leaks into commits. Say so if asked.
-References: "checklist" in REFERENCE MATERIAL (what to check), "palette-and-tokens" in REFERENCE MATERIAL,
-"states-and-stress" in REFERENCE MATERIAL, "i18n-scripts" in REFERENCE MATERIAL.
+References: the "checklist" section of REFERENCE MATERIAL (what to check), the "palette-and-tokens" section of REFERENCE MATERIAL,
+the "states-and-stress" section of REFERENCE MATERIAL, the "i18n-scripts" section of REFERENCE MATERIAL.
 
 ## Rules
 
@@ -73,7 +73,7 @@ node core/ui-scripts/shoot.mjs --base <url> --routes "/,/screen-a,/screen-b" --o
 ```
 
 Defaults: widths 375, 768, 1440; light and dark. Options: `--storage state.json` (a saved login),
-`--actions actions.json` (states: empty, error, loading, filled; see "states-and-stress" in REFERENCE MATERIAL),
+`--actions actions.json` (states: empty, error, loading, filled; see the "states-and-stress" section of REFERENCE MATERIAL),
 `--offline`, `--reduced-motion`, `--ignore <text>` (known noise such as blocked font hosts).
 Apps without URL routes (tabs switched by state): use `--actions` with click steps to reach each screen.
 
@@ -107,9 +107,9 @@ Write each friction point down with the exact steps.
 
 ## Phase 4. Check
 
-Go through "checklist" in REFERENCE MATERIAL for each screen that matters, using the screenshots, the gates
-and the walk. For colour and consistency problems use "palette-and-tokens" in REFERENCE MATERIAL. For other
-scripts and languages use "i18n-scripts" in REFERENCE MATERIAL.
+Go through the "checklist" section of REFERENCE MATERIAL for each screen that matters, using the screenshots, the gates
+and the walk. For colour and consistency problems use the "palette-and-tokens" section of REFERENCE MATERIAL. For other
+scripts and languages use the "i18n-scripts" section of REFERENCE MATERIAL.
 
 Record each problem in `<repo>/.audit/ui/findings.md`:
 

@@ -69,10 +69,13 @@ export function lineOf(text, index) {
   return n;
 }
 
-/** Run git in a repo; '' on any failure (git missing, not a repo...). */
+/** Every git call is bounded: a stalled network must fail the check, not hang the audit. */
+const GIT_TIMEOUT_MS = Number(process.env.AUDIT_GIT_TIMEOUT_MS) || 30000;
+
+/** Run git in a repo; '' on any failure (git missing, not a repo, timeout...). */
 export function git(repo, args) {
   try {
-    return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024 }).trim();
+    return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024, timeout: GIT_TIMEOUT_MS }).trim();
   } catch { return ''; }
 }
 
@@ -100,7 +103,7 @@ export function ignoreAuditLocally(dir) {
   try {
     const parts = path.resolve(dir).split(path.sep); const i = parts.lastIndexOf('.audit'); if (i < 0) return;
     const parent = parts.slice(0, i).join(path.sep) || path.sep;
-    const run = (a) => execFileSync('git', a, { cwd: parent, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const run = (a) => execFileSync('git', a, { cwd: parent, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: GIT_TIMEOUT_MS }).trim();
     if (run(['rev-parse', '--is-inside-work-tree']) !== 'true') return;
     try { run(['check-ignore', '-q', '.audit/x']); return; } catch { /* not ignored yet */ }
     const ex = path.resolve(parent, run(['rev-parse', '--git-path', 'info/exclude']));

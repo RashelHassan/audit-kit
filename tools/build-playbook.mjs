@@ -17,7 +17,10 @@ for (const [file, s] of Object.entries(SUITES)) {
   for (const name of s.skills) md += `\n\n---\n\n# SECTION: ${name}\n\n${body(read(`skills/${name}/SKILL.md`))}`;
   md += `\n\n---\n\n# REFERENCE MATERIAL\n`;
   for (const r of s.refs) md += `\n\n## ${path.basename(r)}\n\n${read(r)}`;
-  md = md.replace(/`?<skill>\/scripts\/validate\.mjs/g, (m) => m.replace('<skill>/scripts', 'core/scripts')).replace(/<skill>\/scripts\//g, s.scripts + '/').replace(/`references\/([\w-]+)\.md`/g, '"$1" in REFERENCE MATERIAL');
+  md = md.replace(/`?<skill>\/scripts\/validate\.mjs/g, (m) => m.replace('<skill>/scripts', 'core/scripts'))
+    .replace(/<skill>\/scripts\//g, s.scripts + '/')
+    .replace(/`?<skill>\/references\/([\w-]+)\.md`?/g, 'the "$1" section of REFERENCE MATERIAL')
+    .replace(/`references\/([\w-]+)\.md`/g, 'the "$1" section of REFERENCE MATERIAL');
   fs.writeFileSync(path.join(kit, file), md);
   console.log(`${file}: ${md.split('\n').length} lines`);
 }

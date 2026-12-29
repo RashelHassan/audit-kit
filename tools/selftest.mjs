@@ -84,6 +84,17 @@ try {
   ok(det.verdict === 'FRESH' && !det.flags.some((f) => f.startsWith('NOT-ON') || f === 'SINGLE-BRANCH'), 'fresh.mjs: a detached HEAD exactly on the remote head is FRESH (no false alarm)', JSON.stringify(det));
   const ex = node([path.join(kit, 'core/scripts/fresh.mjs'), path.join(fx, 'ws')]).status;
   ok(ex === 0, 'fresh.mjs exits 0 when everything is fresh');
+  // git() must give up on a stalled remote instead of hanging the whole audit (POSIX: a fake slow git)
+  if (process.platform !== 'win32') {
+    const fakeBin = path.join(tmp, 'fake-git'); fs.mkdirSync(fakeBin);
+    fs.writeFileSync(path.join(fakeBin, 'git'), '#!/bin/sh\nsleep 5\n', { mode: 0o755 });
+    const saved = { PATH: process.env.PATH, T: process.env.AUDIT_GIT_TIMEOUT_MS };
+    process.env.PATH = fakeBin + path.delimiter + saved.PATH; process.env.AUDIT_GIT_TIMEOUT_MS = '200';
+    const { git: timedGit } = await import(path.join(kit, 'core/scripts/lib/common.mjs') + '?timeout');
+    const t0 = Date.now(); const out = timedGit(tmp, ['status']); const ms = Date.now() - t0;
+    process.env.PATH = saved.PATH; if (saved.T === undefined) delete process.env.AUDIT_GIT_TIMEOUT_MS; else process.env.AUDIT_GIT_TIMEOUT_MS = saved.T;
+    ok(out === '' && ms < 3000, 'git() times out instead of hanging on a stalled remote', `${ms}ms`);
+  }
   // UI hard gates: a check that did not run is NOT RUN, never PASS
   const { evaluateGates, gateExitCode } = await import(path.join(kit, 'core/ui-scripts/lib/gates.mjs'));
   const view = (axe, extra = {}) => ({ label: 'home @375', consoleErrors: [], pageErrors: [], httpErrors: [], failedRequests: [], overflow: false, axe, ...extra });

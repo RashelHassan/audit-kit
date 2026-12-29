@@ -55,6 +55,19 @@ for (const name of names) {
 // The two shared libs are shipped as one file (a UI skill gets the ui-scripts copy); they must not drift apart.
 const libA = path.join(kit, 'core/scripts/lib/common.mjs'), libB = path.join(kit, 'core/ui-scripts/lib/common.mjs');
 if (fs.readFileSync(libA, 'utf8') !== fs.readFileSync(libB, 'utf8')) err('core/scripts/lib/common.mjs and core/ui-scripts/lib/common.mjs differ (skills ship one copy; keep them identical)');
+// Docs: local links resolve; generated playbooks contain no unresolved <skill>/ file pointers.
+for (const f of ['README.md', 'AGENTS.snippet.md']) {
+  const p = path.join(kit, f); if (!fs.existsSync(p)) continue;
+  for (const m of fs.readFileSync(p, 'utf8').matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+    const u = m[1]; if (/^(?:https?:|mailto:|#)/.test(u)) continue;
+    let target; try { target = decodeURIComponent(u.split('#')[0]); } catch { target = u.split('#')[0]; }
+    if (!fs.existsSync(path.join(kit, target))) err(`${f}: link target ${u} does not exist`);
+  }
+}
+for (const f of ['PLAYBOOK-bughunt.md', 'PLAYBOOK-ui.md']) {
+  const p = path.join(kit, f); if (!fs.existsSync(p)) continue;
+  for (const m of fs.readFileSync(p, 'utf8').matchAll(/<skill>\/(?:scripts|references)\//g)) err(`${f}: unresolved ${m[0]} (build-playbook should rewrite it)`);
+}
 function walk(d) { return fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])); }
 console.log(`checked ${names.length} skills: ${names.join(', ')}`);
 errors.forEach((e) => console.log('ERROR ' + e));
