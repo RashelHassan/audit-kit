@@ -248,6 +248,11 @@ try {
   ok(/admin\.mjs.*FND-001/.test(dl.stdout) && /brand-new\.mjs/.test(dl.stdout) && /clinic-desk[\s\S]*unchanged/.test(dl.stdout), 'delta.mjs maps a changed file to its finding, lists new unmapped code, sees the other repo unchanged', dl.stdout.slice(0, 700));
   const s1 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), fpath, '--json']).stdout);
   ok(s1.found === 8 && s1.falseAlarms === 0 && s1.confirmed === 8, 'scorer: perfect audit = 8/8 confirmed, 0 false alarms', JSON.stringify({ found: s1.found, confirmed: s1.confirmed, fa: s1.falseAlarms, miss: Object.values(s1.detail.bugs).filter((b) => b.state === 'MISSED').map((b) => b.id) }));
+  // real reports use "### FND-001 — High — title" as well as the documented "|" form
+  const dash = path.join(tmp, 'dash.md');
+  fs.writeFileSync(dash, '# Findings\n\n### FND-001 — High — Discount\n- status: confirmed\n- where: clinic-api/src/router.mjs:1\n- evidence: discount has no role check\n- repro: node .audit/probes/B1.mjs\n');
+  const sDash = JSON.parse(node([path.join(kit, 'tools/score.mjs'), dash, '--json']).stdout);
+  ok(sDash.found === 1 && sDash.confirmed === 1, 'scorer: accepts an em-dash FND heading', JSON.stringify({ found: sDash.found, confirmed: sDash.confirmed }));
 
   // 5. a lazy audit (3 bugs), a noisy one (decoys raised, junk), a free-form report
   const lazy = path.join(tmp, 'lazy.md');

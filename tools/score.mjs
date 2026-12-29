@@ -40,7 +40,7 @@ function chunks(t) {
   if (/^###\s+FND-\d+/m.test(t)) {
     const out = []; let cur = null;
     for (const l of t.split('\n')) {
-      const h = l.match(/^###\s+(FND-\d+)\s*(?:\|\s*(.*))?$/);
+      const h = l.match(/^###\s+(FND-\d+)\s*(?:[|—–:-]\s*(.*))?$/);
       if (h) { cur = { id: h[1], title: h[2] || '', text: '', status: 'candidate' }; out.push(cur); continue; }
       if (/^#{1,3}\s/.test(l)) { cur = null; continue; }
       if (!cur) continue;
