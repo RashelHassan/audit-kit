@@ -295,7 +295,7 @@
           "(case|capital|uppercase|lowercase|letter)[^.\\n]{0,40}(differ\\w*|different|distinct|unequal|not equal|not the same)",
           "case[- ]?fold",
           "(treated|considered|compared|seen|counted|held)\\s+as\\s+(different|distinct|unequal|not (the )?same)",
-          "(?-i:\\b([A-Za-z])-(\\d+)\\b[^.\\n]{0,80}\\b(?!\\1)[A-Za-z]-\\2\\b)",
+          "cs:\\b([A-Za-z])-(\\d+)\\b[^.\\n]{0,80}\\b(?!\\1)[A-Za-z]-\\2\\b",
           "(strict (string )?(equality|comparison)|exact (string )?(match|comparison)|byte[- ]for[- ]byte)",
           "(compar\\w*|match\\w*|check\\w*)[^.\\n]{0,40}(===|strict|exact)",
           "(normalis|normaliz)\\w*[^.\\n]{0,30}(case|lower|upper)",

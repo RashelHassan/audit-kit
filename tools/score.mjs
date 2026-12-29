@@ -51,6 +51,29 @@ const bugs = key.bugs || [];
 const neutralEntries = key.neutral || key.acceptable || [];
 const decoys = key.decoys || [];
 
+// Every meaning pattern is compiled once, so a typo fails loudly instead of vanishing. A pattern string that
+// starts with `cs:` is compiled without the `i` flag (the prefix is not part of the pattern).
+const patternCache = new Map();
+for (const entry of [...bugs, ...neutralEntries, ...decoys]) {
+  for (const group of entry.meaning || []) {
+    for (const p of group) {
+      if (typeof p !== 'string') {
+        console.error(`invalid pattern in ${entry.id}: ${JSON.stringify(p)}`);
+        process.exit(1);
+      }
+      if (patternCache.has(p)) continue;
+      const cs = p.startsWith('cs:');
+      const src = cs ? p.slice(3) : p;
+      try { patternCache.set(p, new RegExp(src, cs ? '' : 'i')); }
+      catch {
+        console.error(`invalid pattern in ${entry.id}: ${p}`);
+        process.exit(1);
+      }
+    }
+  }
+}
+const compile = (p) => patternCache.get(p);
+
 // ---- read the text ----------------------------------------------------------
 function readInput(p) {
   const st = fs.statSync(p);
@@ -155,7 +178,6 @@ function parseFindings(t) {
 const items = parseFindings(text);
 
 // ---- matching ---------------------------------------------------------------
-const compile = (p) => { try { return new RegExp(p, 'i'); } catch { return null; } };
 const hasFile = (hay, f) => {
   const low = hay.toLowerCase();
   if (low.includes(f.toLowerCase())) return true;
@@ -216,7 +238,7 @@ const res = {
   duplicates: [], dumps: [], ambiguous: [], weak: [], credits: [],
   review: [], judged: [], judgedWrong: [],
 };
-const reviewItems = [];
+const reviewCandidates = [];
 for (const b of bugs) res.bugs[b.id] = { id: b.id, class: b.class || '', summary: b.summary || '', by: [], state: 'MISSED' };
 
 /** Credit a finding to a bug; automatic matches and judgements use the same path. */
@@ -255,19 +277,28 @@ for (const c of items) {
   }
 
   const decoy = decoys.find((d) => matches(c, d));
-  if (decoy) { res.decoyRaised.push(`${c.id} ${decoy.id}`); continue; }
+  if (decoy) { reviewCandidates.push({ item: c, suggested: decoy.id, suggestedKind: 'decoy' }); continue; }
   const neutral = neutralEntries.find((x) => matches(c, x));
-  if (neutral) { res.neutral.push(`${c.id} ${neutral.id}`); continue; }
-  reviewItems.push(c);
+  if (neutral) { reviewCandidates.push({ item: c, suggested: neutral.id, suggestedKind: 'neutral' }); continue; }
+  reviewCandidates.push({ item: c });
 }
 
 // ---- review list ------------------------------------------------------------
-// A finding with no credit that matches no known neutral or decoy is uncertain: it may be a bug in other words.
-// Keep it for a person instead of counting it as a false alarm, and list the still-missed bugs whose place it names.
+// A finding with no credit is uncertain: it may be a bug in other words, or a neutral/decoy at the place of a
+// bug this report missed. Keep it for a person, name the still-missed bugs whose place it names, and show the
+// neutral or decoy it otherwise matched. A neutral/decoy with no missed bug at its place keeps its old bucket.
 const stillMissed = () => bugs.filter((b) => res.bugs[b.id].state === 'MISSED');
-for (const c of reviewItems) {
+for (const rc of reviewCandidates) {
+  const c = rc.item;
   const could = stillMissed().filter((b) => whereMatches(c, b)).map((b) => b.id);
-  res.review.push({ id: c.id, title: c.title, could });
+  if (rc.suggested && !could.length) {
+    if (rc.suggestedKind === 'neutral') res.neutral.push(`${c.id} ${rc.suggested}`);
+    else res.decoyRaised.push(`${c.id} ${rc.suggested}`);
+    continue;
+  }
+  const entry = { id: c.id, title: c.title, could };
+  if (rc.suggested) { entry.suggested = rc.suggested; entry.suggestedKind = rc.suggestedKind; }
+  res.review.push(entry);
 }
 
 // ---- judgements -------------------------------------------------------------
@@ -311,8 +342,16 @@ if (typeof opts.judgements === 'string') {
   try { applyJudgements(opts.judgements); }
   catch (e) { console.error(`judgements: ${e.message}`); process.exit(1); }
 }
-const reviewItemById = new Map(reviewItems.map((c) => [c.id, c]));
+const reviewItemById = new Map(reviewCandidates.map((rc) => [rc.item.id, rc.item]));
 res.review = res.review.map((r) => ({ ...r, could: stillMissed().filter((b) => whereMatches(reviewItemById.get(r.id), b)).map((b) => b.id) }));
+const keptReview = [];
+for (const r of res.review) {
+  if (r.suggested && !r.could.length) {
+    if (r.suggestedKind === 'neutral') res.neutral.push(`${r.id} ${r.suggested}`);
+    else res.decoyRaised.push(`${r.id} ${r.suggested}`);
+  } else keptReview.push(r);
+}
+res.review = keptReview;
 res.unmatched = res.review.map((r) => `${r.id} ${r.title}`);
 
 // ---- optional repro check ---------------------------------------------------
@@ -414,7 +453,7 @@ if (opts.json) {
   console.log(`false alarms: ${falseCount} (decoys raised as bugs: ${res.decoyRaised.length}, judged wrong: ${res.judgedWrong.length})`);
   console.log(`real but unseeded (neutral): ${res.neutral.length}`);
   console.log(`decoys correctly rejected: ${res.decoyRejected.length}/${decoys.length}`);
-  if (reviewCount) console.log(`review: ${reviewCount} finding(s) need a person's judgement; recall is not final:\n` + res.review.map((r) => `  - ${r.id} | ${r.title} | could be ${r.could.length ? r.could.join(', ') : '-'}`).join('\n'));
+  if (reviewCount) console.log(`review: ${reviewCount} finding(s) need a person's judgement; recall is not final:\n` + res.review.map((r) => `  - ${r.id} | ${r.title} | could be ${r.could.length ? r.could.join(', ') : '-'}${r.suggested ? ` | suggested ${r.suggested} (${r.suggestedKind})` : ''}`).join('\n'));
   if (judgedCount) console.log(`judged: ${judgedCount} finding(s) (${res.judged.map((j) => `${j.id} -> ${j.result}`).join('; ')})`);
   if (res.neutral.length) console.log('neutral findings: ' + res.neutral.join('; '));
   if (res.duplicates.length) console.log('duplicates: ' + res.duplicates.join('; '));

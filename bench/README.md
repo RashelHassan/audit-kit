@@ -46,13 +46,18 @@ every neutral entry whose behaviour can be run has a probe too.
 - A finding matches a bug when it names one of the bug's `where` files or symbols AND every `meaning` group
   matches. The meaning groups say what is wrong, so a different problem in the same function does not match
   (a finding about `registerDoctor` overwriting a uid does not credit the case-sensitive registration number).
+  A meaning pattern is case-insensitive unless it starts with `cs:`; the prefix is not part of the pattern,
+  so it is for facts that depend on letter case, such as `A-123` versus `a-123`.
 - When a finding matches several bugs, the one its title and stated location are about wins. A second bug is
   credited only when the title itself names it. A finding that matches four or more bugs is a **name-dump**:
   it is listed and never credited, so pasting the answer key into one block cannot score 8/8.
 - A finding that matches a neutral entry and no bug is **neutral**: real, but not seeded, so it is neither a
-  hit nor a false alarm. A finding that matches nothing goes to the **review** list, not the false alarms:
-  `score.mjs` prints its id, title and the missed bugs whose place it names, because it cannot tell a miss
-  from a wording it did not anticipate. A decoy raised as a bug is a false alarm.
+  hit nor a false alarm. A finding that matches nothing goes to the **review** list, not the false alarms.
+  A finding that matches a neutral or raises a decoy also goes to **review** when it names the place of a bug
+  this report still missed; the entry shows that neutral or decoy id as `suggested`, and while it is in
+  review it is not counted as neutral or as a false alarm. `score.mjs` prints each review entry's id, title,
+  the missed bugs whose place it names and any suggested neutral or decoy id, because it cannot tell a miss
+  from a wording it did not anticipate. A decoy raised away from any missed bug is a false alarm.
 - A person can settle a review entry with `--judgements <file>`, a JSON object for one report such as
   `{"5": "B2", "7": "real", "9": null}`. A value is a bug id, a list of bug ids, a neutral id, `"real"` (a
   true but unseeded problem) or `null` (wrong). A judged credit counts like an automatic one, including for
@@ -68,11 +73,12 @@ every neutral entry whose behaviour can be run has a probe too.
   changed and every copy is deleted.
 
 `score.mjs` puts findings it cannot place on the review list for a person to judge: it cannot know if a
-ninth, unseeded bug is real, or if a known bug was described in words its patterns did not cover. Judge
-each review entry with `--judgements` before comparing arms. If a judged `"real"` problem should count as
-neutral for every report, add it to the neutral list in `answer-key.json` (with a probe when the behaviour
-can be run, or `"repro": "manual"` and a reason for browser code). A report with a non-empty review list
-has no final recall, so `bench-report.mjs` fails it.
+ninth, unseeded bug is real, if a known bug was described in words its patterns did not cover, or if a
+neutral or decoy sits at the place of a bug this report missed. Judge each review entry with `--judgements`
+before comparing arms. If a judged `"real"` problem should count as neutral for every report, add it to the
+neutral list in `answer-key.json` (with a probe when the behaviour can be run, or `"repro": "manual"` and a
+reason for browser code). A report with a non-empty review list has no final recall, so
+`bench-report.mjs` fails it.
 
 ## Pass bar for a release of the kit
 

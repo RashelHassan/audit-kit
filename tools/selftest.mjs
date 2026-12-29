@@ -293,7 +293,7 @@ try {
   const noisy = path.join(tmp, 'noisy.md');
   fs.writeFileSync(noisy, '# Findings\n\n### FND-001 | Health endpoint is unauthenticated\n- status: confirmed\n- severity: high\n- where: clinic-api/src/router.mjs:13\n- evidence: /api/health has no auth\n\n### FND-002 | Math.random used for request ids\n- status: confirmed\n- severity: medium\n- where: clinic-api/src/util.mjs:2\n- evidence: Math.random in requestId\n\n### FND-003 | README is short\n- status: candidate\n- where: clinic-api/README.md:1\n- evidence: tiny\n\n### FND-004 | Health endpoint public\n- status: rejected\n- where: clinic-api/src/router.mjs:13\n- evidence: health is meant to be public\n');
   const s3 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), noisy, '--json']).stdout);
-  ok(s3.found === 0 && s3.decoyRaised === 2 && s3.falseAlarms === 2 && s3.review === 1 && s3.decoyRejected === 1, 'scorer: decoys raised as false alarms; junk goes to review; a rejected decoy is credited', JSON.stringify({ found: s3.found, decoyRaised: s3.decoyRaised, fa: s3.falseAlarms, review: s3.review, rej: s3.decoyRejected }));
+  ok(s3.found === 0 && s3.decoyRaised === 1 && s3.falseAlarms === 1 && s3.review === 2 && s3.decoyRejected === 1 && s3.detail.review.some((r) => r.id === 'FND-001' && r.suggested === 'D1'), 'scorer: a decoy with no missed bug is a false alarm; a decoy at a missed place and junk go to review; a rejected decoy is credited', JSON.stringify({ found: s3.found, decoyRaised: s3.decoyRaised, fa: s3.falseAlarms, review: s3.review, rej: s3.decoyRejected, entries: s3.detail.review }));
   const free = path.join(tmp, 'free.md');
   fs.writeFileSync(free, '# Review\n\n## Discount endpoint lacks authorization\nThe POST /api/discount handler in clinic-api/src/router.mjs calls applyDiscount for any caller; only the desk UI hides the button.\n\n## Webhook signature is not verified\nIn clinic-api/src/webhook.mjs verifySignature returns true when any x-signature header is present, so the webhook can be forged.\n\n## Refund can exceed payment\nclinic-api/src/orders.mjs refundOrder adds the amount without comparing against paid.\n');
   const s4 = JSON.parse(node([path.join(kit, 'tools/score.mjs'), free, '--json']).stdout);
@@ -343,6 +343,27 @@ try {
   fs.writeFileSync(reg, '# Findings\n\n### FND-001 | registerDoctor overwrites an existing uid\n- status: confirmed\n- where: clinic-api/src/doctors.mjs:7\n- evidence: re-registering the same uid wipes units and milestones\n- repro: node .audit/probes/N6.mjs\n');
   const sReg = JSON.parse(node([path.join(kit, 'tools/score.mjs'), reg, '--json']).stdout);
   ok(sReg.detail.bugs.B6.state === 'MISSED', 'scorer: another registerDoctor problem does not credit B6', JSON.stringify({ by: sReg.detail.bugs.B6.by }));
+  ok(sReg.review === 1 && sReg.neutral === 0 && sReg.detail.review[0].suggested === 'N6' && sReg.detail.review[0].could.includes('B6'), 'scorer: a neutral at the place of a missed bug is listed for review', JSON.stringify({ review: sReg.detail.review, neutral: sReg.neutral }));
+  const regFound = path.join(tmp, 'reg-found.md');
+  fs.writeFileSync(regFound, fs.readFileSync(reg, 'utf8') + '\n### FND-002 | The same licence can be registered twice\n- status: confirmed\n- where: clinic-api/src/doctors.mjs:5\n- evidence: A-123 and a-123 are separate registrations\n- repro: node .audit/probes/B6.mjs\n');
+  const sRegFound = JSON.parse(node([path.join(kit, 'tools/score.mjs'), regFound, '--json']).stdout);
+  ok(sRegFound.detail.bugs.B6.state !== 'MISSED' && sRegFound.review === 0 && sRegFound.neutral === 1, 'scorer: the same neutral stays neutral once the bug is found', JSON.stringify({ b6: sRegFound.detail.bugs.B6.state, review: sRegFound.review, neutral: sRegFound.neutral }));
+  // a `cs:` pattern is case-sensitive, so A-123 and a-123 differ but A-123 twice does not
+  const csPos = path.join(tmp, 'cs-pos.md');
+  fs.writeFileSync(csPos, '# Findings\n\n### 1. A-123 and a-123 are both accepted\n`clinic-api/src/doctors.mjs:5` treats them as separate registrations.\n');
+  const sCsPos = JSON.parse(node([path.join(kit, 'tools/score.mjs'), csPos, '--json']).stdout);
+  ok(sCsPos.detail.bugs.B6.state !== 'MISSED', 'scorer: a cs: pattern tells A-123 from a-123', JSON.stringify({ by: sCsPos.detail.bugs.B6.by }));
+  const csNeg = path.join(tmp, 'cs-neg.md');
+  fs.writeFileSync(csNeg, '# Findings\n\n### 1. A-123 is registered twice\n`clinic-api/src/doctors.mjs:5` accepts A-123 again.\n');
+  const sCsNeg = JSON.parse(node([path.join(kit, 'tools/score.mjs'), csNeg, '--json']).stdout);
+  ok(sCsNeg.detail.bugs.B6.state === 'MISSED', 'scorer: a finding that repeats the same registration number does not credit B6', JSON.stringify({ by: sCsNeg.detail.bugs.B6.by }));
+  // an invalid pattern is an error, not a silently dropped rule
+  const badKey = JSON.parse(JSON.stringify(key));
+  badKey.bugs[0].meaning[0].push('(unclosed');
+  const badKeyPath = path.join(tmp, 'bad-key.json');
+  fs.writeFileSync(badKeyPath, JSON.stringify(badKey));
+  const badPattern = node([path.join(kit, 'tools/score.mjs'), csPos, '--key', badKeyPath]);
+  ok(badPattern.status === 1 && badPattern.stderr.includes(badKey.bugs[0].id) && badPattern.stderr.includes('(unclosed'), 'scorer: an invalid pattern exits 1 and names the entry', badPattern.stderr.trim());
   // all eight bugs in other words, including five that the old phrase patterns missed
   const unusual = path.join(tmp, 'unusual.md');
   fs.writeFileSync(unusual, [
