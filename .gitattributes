@@ -1,0 +1,6 @@
+# Keep the tree byte-identical on every OS so the sync/check gate never trips on line endings.
+* text=auto eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf

@@ -53,6 +53,13 @@ try {
   node([path.join(kit, 'core/ui-scripts/ui-inventory.mjs'), path.join(leak, 'clinic-desk')]);
   const st1 = git(path.join(leak, 'clinic-api'), 'status', '--porcelain').stdout + git(path.join(leak, 'clinic-desk'), 'status', '--porcelain').stdout;
   ok(!/\.audit/.test(st1), 'audit output is excluded locally and never shows in git status', st1);
+  // init.mjs must work from a path with a space (common on Windows/macOS): probes and the freshness preflight
+  // must not be skipped silently. Copy core/scripts to a spaced folder and run init from there.
+  const spacedKit = path.join(tmp, 'kit with space');
+  fs.cpSync(path.join(kit, 'core/scripts'), path.join(spacedKit, 'scripts'), { recursive: true });
+  const spacedWs = workspace('spaced-ws', { init: false });
+  const spInit = node([path.join(spacedKit, 'scripts', 'init.mjs'), spacedWs]);
+  ok(fs.existsSync(path.join(spacedWs, '.audit', 'probes', 'probe-mockdb.mjs')) && fs.existsSync(path.join(spacedWs, '.audit', 'probes', 'ts-register.mjs')) && fs.existsSync(path.join(spacedWs, '.audit', 'fresh.md')), 'init.mjs works from a path with a space: probes copied and freshness checked', spInit.stdout.slice(-400));
   // UI helpers: oklch parsing, Tailwind class pairs -> hex
   const { parseColor, toHex } = await import(path.join(kit, 'core/ui-scripts/lib/color.mjs'));
   ok(toHex(parseColor('oklch(98.4% 0.003 247.858)')) === '#f8fafc' && toHex(parseColor('oklch(98.5% 0 none)')) === '#fafafa', 'color.mjs parses oklch() (Tailwind v4 palette values)');
@@ -95,6 +102,18 @@ try {
   const bk = path.join(tmp, 'inst', '.audit-kit-backup');
   ok(/had local changes/.test(ins2.stdout) && fs.existsSync(bk) && fs.readdirSync(bk).some((d) => /my local edit/.test(fs.readFileSync(path.join(bk, d, 'audit-run', 'SKILL.md'), 'utf8'))), 'install.mjs backs up a locally edited skill before replacing it', ins2.stdout.slice(0, 300));
   ok(!/had local changes/.test(ins().stdout), 'install.mjs: re-installing an unchanged skill makes no backup');
+  // every installed skill can run its own CLI scripts from the copied tree (imports resolve, files present)
+  const inst2 = path.join(tmp, 'inst-smoke');
+  node([path.join(kit, 'install.mjs'), '--target', inst2]);
+  const walkSync = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkSync(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const cli = [];
+  for (const skill of fs.readdirSync(inst2)) {
+    const sd = path.join(inst2, skill, 'scripts');
+    if (!fs.existsSync(sd)) continue;
+    for (const f of walkSync(sd)) if (f.endsWith('.mjs') && /args\.help/.test(fs.readFileSync(f, 'utf8'))) cli.push(f);
+  }
+  const broken = cli.filter((f) => node([f, '--help']).status !== 0);
+  ok(cli.length >= 20 && !broken.length && fs.existsSync(path.join(inst2, 'audit-hunt', 'scripts', 'probe-mockdb.mjs')) && fs.existsSync(path.join(inst2, 'audit-fix', 'scripts', 'probe-mockdb.mjs')), 'installed skills run their own scripts (and ship the probe helper)', broken.map((f) => path.relative(inst2, f)).join(', '));
   const bp = node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(tmp, 'blind'), '--runs', '2']);
   ok(bp.status === 0 && fs.existsSync(path.join(tmp, 'blind', 'run-2', 'clinic-api')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'answer-key.json')) && !fs.existsSync(path.join(tmp, 'blind', 'run-1', 'probes')) && !/seeded|bug-key/i.test(fs.readFileSync(path.join(tmp, 'blind', 'run-1', 'PROMPT.txt'), 'utf8')), 'bench-prepare.mjs makes blind copies (no answer key, no probes, neutral prompt)', bp.stderr);
   ok(node([path.join(kit, 'tools/bench-prepare.mjs'), path.join(kit, 'bench', 'tmp-out')]).status === 1, 'bench-prepare.mjs refuses to write inside the kit repo');

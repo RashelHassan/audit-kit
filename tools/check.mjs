@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// check.mjs - validates the kit: SKILL.md frontmatter (portable rules), referenced scripts/references exist,
-// every script parses, copies are in sync with core/. Exit 1 on errors.
+// check.mjs - validates the kit: SKILL.md frontmatter (portable rules), every file a skill ships matches
+// tools/plan.mjs and core/, no orphans, every script parses, every script a doc cites is shipped. Exit 1 on errors.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PLAN, filesFor } from './plan.mjs';
 
 const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const errors = []; const err = (m) => errors.push(m);
@@ -23,14 +24,37 @@ for (const name of names) {
   if (/[<>]/.test(keys.description || '')) err(`${name}: description must not contain angle brackets`);
   for (const k of Object.keys(keys)) if (!['name', 'description'].includes(k)) err(`${name}: extra frontmatter key "${k}" (keep only name + description for portability)`);
   if (text.split('\n').length > 250) err(`${name}: SKILL.md over 250 lines`);
-  for (const m of text.matchAll(/<skill>\/(scripts\/[\w./-]+\.mjs)/g)) if (!fs.existsSync(path.join(dir, m[1]))) err(`${name}: references missing ${m[1]}`);
+  // Every script a doc cites must be shipped with this skill, whether it is written "<skill>/scripts/x.mjs" or "scripts/x.mjs".
+  const docs = [file, ...(fs.existsSync(path.join(dir, 'references')) ? walk(path.join(dir, 'references')).filter((f) => f.endsWith('.md')) : [])];
+  for (const doc of docs) for (const m of fs.readFileSync(doc, 'utf8').matchAll(/(?<![\w/.-])(?:<skill>\/)?(scripts\/[\w./-]+\.mjs)/g)) {
+    if (!fs.existsSync(path.join(dir, m[1]))) err(`${name}: ${path.basename(doc)} cites ${m[1]}, which this skill does not ship`);
+  }
   for (const m of text.matchAll(/`(references\/[\w./-]+\.md)`/g)) if (!fs.existsSync(path.join(dir, m[1]))) err(`${name}: references missing ${m[1]}`);
   const sd = path.join(dir, 'scripts');
-  if (fs.existsSync(sd)) for (const f of walk(sd)) if (f.endsWith('.mjs')) { try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { err(`${name}: syntax error in ${path.relative(kit, f)}`); } }
+  // The shipped tree must equal the plan: nothing missing, nothing drifted, nothing orphaned.
+  if (!PLAN[name]) err(`${name}: not listed in tools/plan.mjs (add it, or remove the folder)`);
+  else {
+    const expected = filesFor(name);
+    for (const [rel, src] of Object.entries(expected)) {
+      const f = path.join(dir, rel);
+      if (!fs.existsSync(f)) { err(`${name}: missing ${rel} (sync copies it from ${src})`); continue; }
+      if (fs.readFileSync(f, 'utf8') !== fs.readFileSync(path.join(kit, src), 'utf8')) err(`${name}: ${rel} differs from ${src} (run node tools/sync.mjs)`);
+    }
+    if (fs.existsSync(sd)) for (const f of walk(sd)) {
+      const rel = path.relative(dir, f).split(path.sep).join('/');
+      if (!expected[rel]) err(`${name}: orphan ${rel} (not in tools/plan.mjs: remove it, or add it to the plan)`);
+    }
+  }
+  if (fs.existsSync(sd)) for (const f of walk(sd)) if (f.endsWith('.mjs')) {
+    try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { err(`${name}: syntax error in ${path.relative(kit, f)}`); }
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:^|\s)(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/gm)) {
+      if (!fs.existsSync(path.resolve(path.dirname(f), m[1]))) err(`${name}: ${path.relative(dir, f).split(path.sep).join('/')} imports ${m[1]}, which this skill does not ship`);
+    }
+  }
 }
-// sync check
-const pairs = [['core/scripts/lib/common.mjs', 'skills/audit-hunt/scripts/lib/common.mjs'], ['core/FORMATS.md', 'skills/audit-run/references/formats.md'], ['core/scripts/validate.mjs', 'skills/audit-fix/scripts/validate.mjs'], ['core/ui-scripts/shoot.mjs', 'skills/ui-fix/scripts/shoot.mjs']];
-for (const [a, b] of pairs) if (fs.readFileSync(path.join(kit, a), 'utf8') !== fs.readFileSync(path.join(kit, b), 'utf8')) err(`out of sync: ${b} differs from ${a} (run node tools/sync.mjs)`);
+// The two shared libs are shipped as one file (a UI skill gets the ui-scripts copy); they must not drift apart.
+const libA = path.join(kit, 'core/scripts/lib/common.mjs'), libB = path.join(kit, 'core/ui-scripts/lib/common.mjs');
+if (fs.readFileSync(libA, 'utf8') !== fs.readFileSync(libB, 'utf8')) err('core/scripts/lib/common.mjs and core/ui-scripts/lib/common.mjs differ (skills ship one copy; keep them identical)');
 function walk(d) { return fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])); }
 console.log(`checked ${names.length} skills: ${names.join(', ')}`);
 errors.forEach((e) => console.log('ERROR ' + e));
