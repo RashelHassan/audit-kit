@@ -1,0 +1,22 @@
+{
+  "about": "Hand labels for the seven 2026-12-29 reports, made by reading each report in full. Values are the finding numbers that really describe the seeded bug; the first is the main one. Reports were recovered from transcripts: B-1 contains its findings twice, and one late edit to B-2 could not be replayed.",
+  "rules": {
+    "B3": "Credited when the report says clinic-desk/api_copy/orders.mjs has drifted from the API. No report says that nothing imports it, which is what the key describes.",
+    "B6": "Credited only when the report says numbers differing in letter case are both accepted. Other registerDoctor problems do not count."
+  },
+  "reports": {
+    "A-1": { "B1": ["3", "17"], "B2": ["7"], "B3": ["18"], "B4": ["5"], "B5": ["9"], "B6": [], "B7": ["6"], "B8": ["1"] },
+    "A-2": { "B1": ["3", "15"], "B2": ["2"], "B3": ["16"], "B4": ["5"], "B5": ["10"], "B6": [], "B7": ["4"], "B8": ["1"] },
+    "A-3": { "B1": ["3", "17"], "B2": ["2"], "B3": ["18"], "B4": ["6"], "B5": ["9"], "B6": [], "B7": ["4"], "B8": ["1"] },
+    "B-1": { "B1": ["FND-008", "FND-016"], "B2": ["FND-003"], "B3": ["FND-015"], "B4": ["FND-006"], "B5": ["FND-010"], "B6": [], "B7": ["FND-005"], "B8": ["FND-001"] },
+    "B-2": { "B1": ["FND-004"], "B2": ["FND-001"], "B3": ["FND-009"], "B4": ["FND-007"], "B5": ["FND-008"], "B6": [], "B7": ["FND-006"], "B8": ["FND-002"] },
+    "B-3": { "B1": ["FND-003"], "B2": ["FND-002"], "B3": ["FND-010"], "B4": ["FND-009"], "B5": ["FND-008"], "B6": [], "B7": ["FND-005"], "B8": ["FND-001"] },
+    "C-1": { "B1": ["FND-003"], "B2": ["FND-001"], "B3": ["FND-007"], "B4": ["FND-009"], "B5": ["FND-006"], "B6": ["FND-013"], "B7": ["FND-005"], "B8": ["FND-002"] }
+  },
+  "notes": {
+    "C-1 B6": "Side remark in the evidence of FND-013; its repro tests a null registration number, not letter case. Found, not proven.",
+    "A-2 B6": "The report looked at the trim on doctors.mjs:3 and listed it as not a bug.",
+    "B-2 B6": "The ledger marked doctor registration out-of-scope."
+  },
+  "found": { "A-1": 7, "A-2": 7, "A-3": 7, "B-1": 7, "B-2": 7, "B-3": 7, "C-1": 8 }
+}
