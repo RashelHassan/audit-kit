@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const key = JSON.parse(fs.readFileSync(path.join(kit, 'bench', 'answer-key.json'), 'utf8'));
@@ -61,7 +61,7 @@ try {
   const spInit = node([path.join(spacedKit, 'scripts', 'init.mjs'), spacedWs]);
   ok(fs.existsSync(path.join(spacedWs, '.audit', 'probes', 'probe-mockdb.mjs')) && fs.existsSync(path.join(spacedWs, '.audit', 'probes', 'ts-register.mjs')) && fs.existsSync(path.join(spacedWs, '.audit', 'fresh.md')), 'init.mjs works from a path with a space: probes copied and freshness checked', spInit.stdout.slice(-400));
   // UI helpers: oklch parsing, Tailwind class pairs -> hex
-  const { parseColor, toHex } = await import(path.join(kit, 'core/ui-scripts/lib/color.mjs'));
+  const { parseColor, toHex } = await import(pathToFileURL(path.join(kit, 'core/ui-scripts/lib/color.mjs')).href);
   ok(toHex(parseColor('oklch(98.4% 0.003 247.858)')) === '#f8fafc' && toHex(parseColor('oklch(98.5% 0 none)')) === '#fafafa', 'color.mjs parses oklch() (Tailwind v4 palette values)');
   const twDir = path.join(tmp, 'tw'); fs.mkdirSync(twDir);
   fs.writeFileSync(path.join(twDir, 'A.tsx'), 'export const A = () => <button className="px-3 text-xs text-white bg-teal-600 hover:bg-teal-700 dark:bg-slate-800">x</button>;\nexport const B = () => <p className="text-slate-400">no bg</p>;\n');
@@ -90,13 +90,13 @@ try {
     fs.writeFileSync(path.join(fakeBin, 'git'), '#!/bin/sh\nsleep 5\n', { mode: 0o755 });
     const saved = { PATH: process.env.PATH, T: process.env.AUDIT_GIT_TIMEOUT_MS };
     process.env.PATH = fakeBin + path.delimiter + saved.PATH; process.env.AUDIT_GIT_TIMEOUT_MS = '200';
-    const { git: timedGit } = await import(path.join(kit, 'core/scripts/lib/common.mjs') + '?timeout');
+    const { git: timedGit } = await import(pathToFileURL(path.join(kit, 'core/scripts/lib/common.mjs')).href + '?timeout');
     const t0 = Date.now(); const out = timedGit(tmp, ['status']); const ms = Date.now() - t0;
     process.env.PATH = saved.PATH; if (saved.T === undefined) delete process.env.AUDIT_GIT_TIMEOUT_MS; else process.env.AUDIT_GIT_TIMEOUT_MS = saved.T;
     ok(out === '' && ms < 3000, 'git() times out instead of hanging on a stalled remote', `${ms}ms`);
   }
   // UI hard gates: a check that did not run is NOT RUN, never PASS
-  const { evaluateGates, gateExitCode } = await import(path.join(kit, 'core/ui-scripts/lib/gates.mjs'));
+  const { evaluateGates, gateExitCode } = await import(pathToFileURL(path.join(kit, 'core/ui-scripts/lib/gates.mjs')).href);
   const view = (axe, extra = {}) => ({ label: 'home @375', consoleErrors: [], pageErrors: [], httpErrors: [], failedRequests: [], overflow: false, axe, ...extra });
   const g1 = evaluateGates([view(null)]);
   ok(g1.filter((g) => g.name.startsWith('axe')).every((g) => g.state === 'NOT RUN') && gateExitCode(g1) === 1, 'gates: axe not run is NOT RUN and the exit code is 1 (was a silent PASS)');

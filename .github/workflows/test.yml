@@ -34,19 +34,18 @@ jobs:
       - run: node tools/build-playbook.mjs
       - name: Playbooks are up to date
         run: git diff --exit-code
-      - name: Prepare a temp folder inside the workspace (a failed run is uploaded)
-        run: node -e "require('fs').mkdirSync('.tmp',{recursive:true})"
       - name: Self-test
         run: node tools/selftest.mjs --keep
         env:
-          TMPDIR: ${{ github.workspace }}/.tmp
-          TEMP: ${{ github.workspace }}/.tmp
-          TMP: ${{ github.workspace }}/.tmp
+          # Outside the checkout: bench-prepare.mjs refuses to write inside the kit repo.
+          TMPDIR: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - name: Upload the self-test workspace on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: selftest-${{ matrix.os }}-node${{ matrix.node }}
-          path: .tmp/audit-kit-selftest-*
+          path: ${{ runner.temp }}/audit-kit-selftest-*
           if-no-files-found: ignore
           retention-days: 7
