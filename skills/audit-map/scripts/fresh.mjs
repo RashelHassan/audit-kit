@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parseArgs, findRepos, git, ensureDir } from './lib/common.mjs';
+import { parseArgs, findRepos, git, ensureDir, posix } from './lib/common.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args._[0]) {
@@ -159,7 +159,7 @@ function deeperRepos(root, depth, found) {
     for (const e of ents) {
       if (!e.isDirectory() || ['node_modules', '.git', '.audit', 'dist', 'build', '.next', 'vendor'].includes(e.name)) continue;
       const full = path.join(dir, e.name);
-      if (fs.existsSync(path.join(full, '.git'))) { if (!have.has(path.resolve(full)) && level >= depth) out.push(path.relative(root, full) || e.name); continue; }
+      if (fs.existsSync(path.join(full, '.git'))) { if (!have.has(path.resolve(full)) && level >= depth) out.push(posix(path.relative(root, full)) || e.name); continue; }
       walk(full, level + 1);
     }
   };
